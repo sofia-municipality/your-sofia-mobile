@@ -9,6 +9,7 @@ import {useRouter} from 'expo-router'
 import {missionFormSchema, type MissionFormData, type MissionFormProps} from './schema'
 import {styles} from './mission.styles'
 import {colors} from '@/styles/tokens'
+import {NumberInput} from '@/components/NumberInput'
 
 const LEVEL_OPTIONS: {value: MissionFormData['level']; key: string}[] = [
   {value: 'good-first-mission', key: 'missions.levels.goodFirstMission'},
@@ -267,10 +268,10 @@ export function MissionForm({
           control={control}
           name="pointsReward"
           render={({field: {onChange, onBlur, value}}) => (
-            <TextInput
+            <NumberInput
               style={[styles.input, errors.pointsReward && styles.inputError]}
-              value={String(value ?? '')}
-              onChangeText={(text) => onChange(text)}
+              value={value}
+              onChangeValue={onChange}
               onBlur={onBlur}
               keyboardType="numeric"
               placeholder={t('missions.form.pointsRewardPlaceholder')}

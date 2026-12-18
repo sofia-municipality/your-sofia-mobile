@@ -115,9 +115,7 @@ describe('MissionForm', () => {
       expect(screen.getByText('missions.form.atLeastOnePhotoRequired')).toBeOnTheScreen()
     })
 
-    // BUG: the form warns "at least one photo requirement should stay enabled" but the
-    // schema doesn't enforce it, so the mission is still submitted with no photo requirement.
-    it.failing('blocks submitting a task without any photo requirement', async () => {
+    it('blocks submitting a task without any photo requirement', async () => {
       const {onSubmit} = await renderForm()
       await fillRequired()
       await fireEvent.press(screen.getByText('missions.form.requiresBeforePhoto'))
@@ -125,6 +123,45 @@ describe('MissionForm', () => {
 
       await submit()
 
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits once a photo requirement is turned back on', async () => {
+      const {onSubmit} = await renderForm()
+      await fillRequired()
+      await fireEvent.press(screen.getByText('missions.form.requiresBeforePhoto'))
+      await fireEvent.press(screen.getByText('missions.form.requiresAfterPhoto'))
+      await submit()
+
+      await fireEvent.press(screen.getByText('missions.form.requiresAfterPhoto'))
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0].tasks).toEqual([
+        expect.objectContaining({requiresBeforePhoto: false, requiresAfterPhoto: true}),
+      ])
+    })
+
+    it('requires a points reward', async () => {
+      const {onSubmit} = await renderForm()
+      await fillRequired()
+      await fireEvent.changeText(field('pointsRewardPlaceholder'), '')
+
+      await submit()
+
+      expect(await screen.findByText('missions.form.pointsRewardRequired')).toBeOnTheScreen()
+      expect(field('pointsRewardPlaceholder')).toHaveDisplayValue('')
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('rejects a negative points reward', async () => {
+      const {onSubmit} = await renderForm()
+      await fillRequired()
+      await fireEvent.changeText(field('pointsRewardPlaceholder'), '-5')
+
+      await submit()
+
+      expect(await screen.findByText('missions.form.pointsRewardMin')).toBeOnTheScreen()
       expect(onSubmit).not.toHaveBeenCalled()
     })
   })
@@ -177,9 +214,7 @@ describe('MissionForm', () => {
       expect(screen.getByText('missions.levels.goodFirstMission').parent).not.toHaveStyle(SELECTED)
     })
 
-    // BUG: the points input stores the raw text, but the schema requires a number, so any
-    // edit to the reward makes the form fail validation and the mission can't be created.
-    it.failing('submits an edited points reward', async () => {
+    it('submits an edited points reward', async () => {
       const {onSubmit} = await renderForm()
       await fillRequired()
       await fireEvent.changeText(field('pointsRewardPlaceholder'), '25')

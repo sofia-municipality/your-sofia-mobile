@@ -194,10 +194,13 @@ export const SignalForm = forwardRef<any, SignalFormProps>(
     const watchedPhotos = watch('photos')
     const photos = useMemo(() => watchedPhotos || [], [watchedPhotos])
 
+    // By position: camera photos, and server images without an id, have no id to match on.
     const removePhoto = useCallback(
-      (photoId: number) => {
-        const currentPhotos = photos.filter((p) => p.id !== photoId)
-        setValue('photos', currentPhotos)
+      (index: number) => {
+        setValue(
+          'photos',
+          photos.filter((_, i) => i !== index)
+        )
       },
       [photos, setValue]
     )
@@ -492,7 +495,7 @@ export const SignalForm = forwardRef<any, SignalFormProps>(
                     {isEditing && (
                       <TouchableOpacity
                         style={styles.deletePhotoButton}
-                        onPress={() => photo.id && removePhoto(photo.id)}
+                        onPress={() => removePhoto(index)}
                         disabled={isSubmitting}
                         accessibilityRole="button"
                         accessibilityLabel={t('signals.form.deletePhoto')}

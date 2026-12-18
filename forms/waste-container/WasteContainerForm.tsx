@@ -12,6 +12,7 @@ import {
 import {styles} from './wasteContainer.styles'
 import type {WasteType, CapacitySize} from '../../types/wasteContainer'
 import {colors} from '@/styles/tokens'
+import {NumberInput} from '@/components/NumberInput'
 
 export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
   (
@@ -90,7 +91,8 @@ export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
       placeholder: string,
       options?: {
         multiline?: boolean
-        keyboardType?: 'default' | 'numeric' | 'decimal-pad'
+        /** Set for number fields. */
+        keyboardType?: 'numeric' | 'decimal-pad'
       }
     ) => {
       const error = name.includes('.')
@@ -106,32 +108,33 @@ export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
               name={name as any}
               render={({field: {onChange, value}}) => (
                 <>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      error && styles.inputError,
-                      options?.multiline && styles.textArea,
-                    ]}
-                    placeholder={placeholder}
-                    placeholderTextColor={colors.textMuted}
-                    value={value?.toString() || ''}
-                    onChangeText={(text) => {
-                      if (
-                        options?.keyboardType === 'numeric' ||
-                        options?.keyboardType === 'decimal-pad'
-                      ) {
-                        const num = parseFloat(text)
-                        onChange(isNaN(num) ? 0 : num)
-                      } else {
-                        onChange(text)
-                      }
-                    }}
-                    multiline={options?.multiline}
-                    numberOfLines={options?.multiline ? 4 : 1}
-                    textAlignVertical={options?.multiline ? 'top' : 'center'}
-                    keyboardType={options?.keyboardType || 'default'}
-                    editable={!isSubmitting}
-                  />
+                  {options?.keyboardType ? (
+                    <NumberInput
+                      style={[styles.input, error && styles.inputError]}
+                      placeholder={placeholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={value}
+                      onChangeValue={onChange}
+                      keyboardType={options.keyboardType}
+                      editable={!isSubmitting}
+                    />
+                  ) : (
+                    <TextInput
+                      style={[
+                        styles.input,
+                        error && styles.inputError,
+                        options?.multiline && styles.textArea,
+                      ]}
+                      placeholder={placeholder}
+                      placeholderTextColor={colors.textMuted}
+                      value={value ?? ''}
+                      onChangeText={onChange}
+                      multiline={options?.multiline}
+                      numberOfLines={options?.multiline ? 4 : 1}
+                      textAlignVertical={options?.multiline ? 'top' : 'center'}
+                      editable={!isSubmitting}
+                    />
+                  )}
                   {error && <Text style={styles.errorText}>{t(error.message)}</Text>}
                 </>
               )}

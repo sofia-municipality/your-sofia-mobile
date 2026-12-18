@@ -412,11 +412,30 @@ describe('SignalForm', () => {
         ])
       })
 
-      // BUG: camera photos are added without an `id`, and the delete button only acts when
-      // `photo.id` is set, so a photo taken with the camera can never be removed.
-      it.failing('removes a photo taken with the camera', async () => {
+      it('removes a photo taken with the camera', async () => {
         await renderForm({signal: {...signal, images: []}})
         await fireEvent.press(screen.getByRole('button', {name: 'signals.form.takePhoto'}))
+
+        await fireEvent.press(screen.getByRole('button', {name: 'signals.form.deletePhoto'}))
+
+        expect(imageUris()).toEqual([])
+      })
+
+      it('removes only the chosen camera photo', async () => {
+        picker.launchCameraAsync
+          .mockResolvedValueOnce(assets('file:///camera-1.jpg'))
+          .mockResolvedValueOnce(assets('file:///camera-2.jpg'))
+        await renderForm({signal: {...signal, images: []}})
+        await fireEvent.press(screen.getByRole('button', {name: 'signals.form.takePhoto'}))
+        await fireEvent.press(screen.getByRole('button', {name: 'signals.form.takePhoto'}))
+
+        await fireEvent.press(screen.getAllByRole('button', {name: 'signals.form.deletePhoto'})[0])
+
+        expect(imageUris()).toEqual(['file:///camera-2.jpg'])
+      })
+
+      it('removes an existing photo that has no id', async () => {
+        await renderForm({signal: {...signal, images: [{url: 'https://cdn.test/no-id.jpg'}]}})
 
         await fireEvent.press(screen.getByRole('button', {name: 'signals.form.deletePhoto'}))
 

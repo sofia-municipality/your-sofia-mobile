@@ -8,6 +8,7 @@ import type {CityDistrict} from '../../types/subscription'
 import type {FountainLookup} from '../../lib/payload'
 import {styles} from '../waste-container'
 import {colors} from '@/styles/tokens'
+import {NumberInput} from '@/components/NumberInput'
 import {
   drinkingFountainFormSchema,
   type DrinkingFountainFormData,
@@ -69,28 +70,29 @@ export function DrinkingFountainForm({
     setValue('location.longitude', initialLocation.longitude)
   }, [initialLocation, dirtyFields, setValue])
 
-  const renderNumberField = (name: 'location.latitude' | 'location.longitude', label: string) => (
-    <View style={styles.section}>
-      <Text style={styles.sectionLabel}>{label}</Text>
-      <Controller
-        control={control}
-        name={name}
-        render={({field: {onChange, value}}) => (
-          <TextInput
-            style={styles.input}
-            placeholderTextColor={colors.textMuted}
-            value={value?.toString() || ''}
-            onChangeText={(text) => {
-              const num = parseFloat(text)
-              onChange(isNaN(num) ? 0 : num)
-            }}
-            keyboardType="decimal-pad"
-            editable={!isSubmitting}
-          />
-        )}
-      />
-    </View>
-  )
+  const renderCoordinateField = (name: 'latitude' | 'longitude', label: string) => {
+    const error = errors.location?.[name]
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>{label}</Text>
+        <Controller
+          control={control}
+          name={`location.${name}`}
+          render={({field: {onChange, value}}) => (
+            <NumberInput
+              style={[styles.input, error && styles.inputError]}
+              placeholderTextColor={colors.textMuted}
+              value={value}
+              onChangeValue={onChange}
+              keyboardType="decimal-pad"
+              editable={!isSubmitting}
+            />
+          )}
+        />
+        {error?.message ? <Text style={styles.errorText}>{t(error.message)}</Text> : null}
+      </View>
+    )
+  }
 
   const renderLookupSelect = (
     name: 'district' | 'source' | 'status',
@@ -197,10 +199,10 @@ export function DrinkingFountainForm({
         <Text style={styles.sectionLabel}>{t('newCityObject.location')}</Text>
         <View style={styles.locationRow}>
           <View style={styles.locationInput}>
-            {renderNumberField('location.latitude', t('newCityObject.latitude'))}
+            {renderCoordinateField('latitude', t('newCityObject.latitude'))}
           </View>
           <View style={styles.locationInput}>
-            {renderNumberField('location.longitude', t('newCityObject.longitude'))}
+            {renderCoordinateField('longitude', t('newCityObject.longitude'))}
           </View>
         </View>
       </View>

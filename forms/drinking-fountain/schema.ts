@@ -1,11 +1,12 @@
 import {z} from 'zod'
+import {latitudeSchema, longitudeSchema} from '../coordinates'
 
 export const drinkingFountainFormSchema = z.object({
   address: z.string().min(1, 'newCityObject.addressRequired'),
   isActive: z.boolean(),
   location: z.object({
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
+    latitude: latitudeSchema,
+    longitude: longitudeSchema,
   }),
   // Payload row ids of the optional lookup relationships
   district: z.union([z.number(), z.string()]).optional(),
