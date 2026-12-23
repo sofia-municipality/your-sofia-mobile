@@ -343,7 +343,8 @@ export default function NewCityObjectScreen() {
     )
   }
 
-  if (!permission) {
+  // Editing never shows the camera, so it doesn't need camera permission.
+  if (!permission && !isEditing) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centerContainer}>
@@ -381,7 +382,7 @@ export default function NewCityObjectScreen() {
     </View>
   )
 
-  if (!permission.granted && objectType === 'waste-container') {
+  if (!isEditing && !permission?.granted && objectType === 'waste-container') {
     return (
       <SafeAreaView style={styles.container}>
         {objectTypeSelector}
@@ -483,6 +484,7 @@ export default function NewCityObjectScreen() {
           <WasteContainerForm
             ref={formRef}
             container={container}
+            initialLocation={currentLocation}
             onSubmit={handleSubmit}
             onCancel={handleCancel}
             isSubmitting={loading}

@@ -47,6 +47,26 @@ async function renderForm(props: Partial<React.ComponentProps<typeof WasteContai
   return {onSubmit, onCancel}
 }
 
+async function renderWithRerender(
+  props: Partial<React.ComponentProps<typeof WasteContainerForm>> = {}
+) {
+  const element = (extra: Partial<React.ComponentProps<typeof WasteContainerForm>>) => (
+    <WasteContainerForm
+      onSubmit={jest.fn()}
+      onCancel={jest.fn()}
+      isEditing
+      canEdit
+      {...props}
+      {...extra}
+    />
+  )
+  await render(element({}))
+  return {
+    rerender: (extra: Partial<React.ComponentProps<typeof WasteContainerForm>>) =>
+      screen.rerender(element(extra)),
+  }
+}
+
 async function pressSubmit(label = 'newCityObject.create') {
   await fireEvent.press(screen.getByText(label))
 }
@@ -242,6 +262,36 @@ describe('WasteContainerForm', () => {
 
       expect(await screen.findByText('newCityObject.binCountMin')).toBeOnTheScreen()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('following the GPS', () => {
+    const GPS = {latitude: 42.65, longitude: 23.38}
+
+    it('fills in the coordinates of a new container', async () => {
+      await renderForm({initialLocation: GPS})
+
+      expect(input('latitude')).toHaveDisplayValue('42.65')
+      expect(input('longitude')).toHaveDisplayValue('23.38')
+    })
+
+    it('follows location updates until the user edits a coordinate', async () => {
+      const {rerender} = await renderWithRerender({initialLocation: GPS})
+      await rerender({initialLocation: {latitude: 42.7, longitude: 23.4}})
+      expect(input('latitude')).toHaveDisplayValue('42.7')
+
+      await fireEvent.changeText(input('latitude'), '42.61')
+      await rerender({initialLocation: {latitude: 42.72, longitude: 23.42}})
+
+      expect(input('latitude')).toHaveDisplayValue('42.61')
+      expect(input('longitude')).toHaveDisplayValue('23.4')
+    })
+
+    it('keeps the coordinates of an existing container', async () => {
+      await renderForm({container, initialLocation: GPS})
+
+      expect(input('latitude')).toHaveDisplayValue('42.69')
+      expect(input('longitude')).toHaveDisplayValue('23.33')
     })
   })
 

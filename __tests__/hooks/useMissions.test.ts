@@ -305,9 +305,7 @@ describe('useMission', () => {
     expect(result.current.mission?.status).toBe('completed')
   })
 
-  // BUG: requests are never cancelled, so a slow response for the previous id
-  // replaces the mission that belongs to the current id.
-  it.failing('keeps the latest mission when an older request resolves last', async () => {
+  it('keeps the latest mission when an older request resolves last', async () => {
     const first = deferred<Mission>()
     const second = deferred<Mission>()
     api.fetchMissionById.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)

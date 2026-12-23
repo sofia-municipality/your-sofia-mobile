@@ -32,22 +32,53 @@ jest.mock('../../../lib/environment', () => ({
 function ProfileScreen() {
   const router = useRouter()
   return (
-    <TouchableOpacity onPress={() => router.push('/auth/login')}>
-      <Text>Log in from profile</Text>
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity onPress={() => router.push('/auth/login')}>
+        <Text>Log in from profile</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => router.push('/auth/register')}>
+        <Text>Register from profile</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => router.push({pathname: '/auth/login', params: {returnTo: '/signal'}})}
+      >
+        <Text>Log in to report a signal</Text>
+      </TouchableOpacity>
+    </>
   )
 }
 
-async function renderApp() {
+function SignalScreen() {
+  return <Text>New signal</Text>
+}
+
+/** Opens the app on the profile screen, then presses `start` there. */
+async function renderFrom(start: string) {
   await renderRouter({
     _layout: () => <Stack />,
     index: ProfileScreen,
+    signal: SignalScreen,
     'auth/login': LoginScreen,
     'auth/register': RegisterScreen,
     'auth/forgot-password': ForgotPasswordScreen,
   })
-  await fireEvent.press(screen.getByText('Log in from profile'))
+  await fireEvent.press(screen.getByText(start))
+}
+
+async function renderApp() {
+  await renderFrom('Log in from profile')
   expect(screen).toHavePathname('/auth/login')
+}
+
+/** Fills in the register form, submits it and presses "Log in" in the confirmation. */
+async function registerAndConfirm() {
+  await fireEvent.changeText(screen.getByLabelText('auth.name'), 'Ivan')
+  await fireEvent.changeText(screen.getByLabelText('auth.email'), 'ivan@abv.bg')
+  await fireEvent.changeText(screen.getByLabelText('auth.password'), 'Secret1!')
+  await fireEvent.changeText(screen.getByLabelText('auth.confirmPassword'), 'Secret1!')
+  await fireEvent.press(screen.getByRole('button', {name: 'auth.register'}))
+  const [, , buttons] = (Alert.alert as jest.Mock).mock.calls[0] as [string, string, AlertButton[]]
+  await act(async () => buttons[0].onPress!())
 }
 
 async function logIn() {
@@ -89,21 +120,10 @@ describe('auth navigation', () => {
     expect(screen).toHavePathname('/auth/login')
   })
 
-  // BUG: after registering, the confirmation's "Log in" button calls
-  // router.replace('/auth/login') although the register screen was pushed on
-  // top of a login screen. The stack ends up with two login screens, so after a
-  // successful login router.back() lands on the old login screen instead of
-  // where the user started.
-  it.failing('returns to where the user started after registering and logging in', async () => {
+  it('returns to where the user started after registering and logging in', async () => {
     await renderApp()
     await fireEvent.press(screen.getByRole('button', {name: 'auth.register'}))
-    await fireEvent.changeText(screen.getByLabelText('auth.name'), 'Ivan')
-    await fireEvent.changeText(screen.getByLabelText('auth.email'), 'ivan@abv.bg')
-    await fireEvent.changeText(screen.getByLabelText('auth.password'), 'Secret1!')
-    await fireEvent.changeText(screen.getByLabelText('auth.confirmPassword'), 'Secret1!')
-    await fireEvent.press(screen.getByRole('button', {name: 'auth.register'}))
-    const [, , buttons] = alertSpy.mock.calls[0] as [string, string, AlertButton[]]
-    await act(async () => buttons[0].onPress!())
+    await registerAndConfirm()
     expect(screen).toHavePathname('/auth/login')
 
     await logIn()
@@ -112,23 +132,46 @@ describe('auth navigation', () => {
     await waitFor(() => expect(screen).toHavePathname('/'))
   })
 
-  // BUG: the "Log in" buttons on the forgot password screen push a new login
-  // screen instead of going back to the one that opened it, so after logging in
-  // router.back() lands on the forgot password screen.
-  it.failing(
-    'returns to where the user started after resetting the password and logging in',
-    async () => {
-      await renderApp()
-      await fireEvent.press(screen.getByRole('button', {name: 'auth.forgotPassword'}))
-      await fireEvent.changeText(screen.getByLabelText('auth.email'), 'ivan@abv.bg')
-      await fireEvent.press(screen.getByRole('button', {name: 'auth.forgotPassword'}))
-      await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
-      expect(screen).toHavePathname('/auth/login')
+  it('returns to where the user started after resetting the password and logging in', async () => {
+    await renderApp()
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.forgotPassword'}))
+    await fireEvent.changeText(screen.getByLabelText('auth.email'), 'ivan@abv.bg')
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.forgotPassword'}))
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
+    expect(screen).toHavePathname('/auth/login')
 
-      await logIn()
+    await logIn()
 
-      await waitFor(() => expect(mockLogin).toHaveBeenCalled())
-      await waitFor(() => expect(screen).toHavePathname('/'))
-    }
-  )
+    await waitFor(() => expect(mockLogin).toHaveBeenCalled())
+    await waitFor(() => expect(screen).toHavePathname('/'))
+  })
+
+  it('keeps where the user was going after registering and logging in', async () => {
+    await renderFrom('Log in to report a signal')
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.register'}))
+    await registerAndConfirm()
+    expect(screen).toHavePathname('/auth/login')
+
+    await logIn()
+
+    await waitFor(() => expect(screen).toHavePathname('/signal'))
+  })
+
+  it('opens the login screen after registering from the profile', async () => {
+    await renderFrom('Register from profile')
+    await registerAndConfirm()
+    expect(screen).toHavePathname('/auth/login')
+
+    await logIn()
+
+    await waitFor(() => expect(screen).toHavePathname('/'))
+  })
+
+  it('opens the login screen from a registration started on the profile', async () => {
+    await renderFrom('Register from profile')
+
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
+
+    expect(screen).toHavePathname('/auth/login')
+  })
 })

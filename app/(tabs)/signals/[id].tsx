@@ -104,10 +104,11 @@ export default function SignalDetailsScreen() {
           title: data.title.trim(),
           description: data.description?.trim() || '',
           containerState: (data.containerState || []) as ContainerState[],
-          newPhotos: newPhotos.map((p) => ({
+          // The index keeps the names of photos added in the same update apart.
+          newPhotos: newPhotos.map((p, index) => ({
             uri: p.uri,
             type: 'image/jpeg',
-            name: `signal-${signal.id}-${Date.now()}.jpg`,
+            name: `signal-${signal.id}-${Date.now()}-${index}.jpg`,
           })),
           existingPhotoIds,
         }

@@ -125,9 +125,7 @@ describe('useContainerSignals', () => {
       expect(result.current).toMatchObject({total: 9, active: 1})
     })
 
-    // BUG: the initial counts only seed useState, so when the hook is reused for
-    // another container its new counts are ignored and the old ones are shown.
-    it.failing('shows the counts of the new container when the container changes', async () => {
+    it('shows the counts of the new container when the container changes', async () => {
       const {result, rerender} = await renderHook(
         ({id, total, active}: {id: string; total: number; active: number}) =>
           useContainerSignals(id, {initialTotal: total, initialActive: active}),
@@ -151,23 +149,33 @@ describe('useContainerSignals', () => {
     expect(mockFetchSignals).toHaveBeenLastCalledWith({containerReferenceId: 'WC-002', limit: 1000})
   })
 
-  // BUG: requests are never cancelled, so a slow response for the previous
-  // container overwrites the counts of the current one.
-  it.failing(
-    'keeps the counts of the latest container when an older request resolves last',
-    async () => {
-      const first = deferred<SignalsResponse>()
-      const second = deferred<SignalsResponse>()
-      mockFetchSignals.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-      const {result, rerender} = await renderHook(({id}: {id: string}) => useContainerSignals(id), {
-        initialProps: {id: 'WC-001'},
-      })
+  it('keeps the counts of the latest container when an older request resolves last', async () => {
+    const first = deferred<SignalsResponse>()
+    const second = deferred<SignalsResponse>()
+    mockFetchSignals.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const {result, rerender} = await renderHook(({id}: {id: string}) => useContainerSignals(id), {
+      initialProps: {id: 'WC-001'},
+    })
 
-      await rerender({id: 'WC-002'})
-      await act(async () => second.resolve({docs: [], totalDocs: 0}))
-      await act(async () => first.resolve({docs: signals('pending'), totalDocs: 7}))
+    await rerender({id: 'WC-002'})
+    await act(async () => second.resolve({docs: [], totalDocs: 0}))
+    await act(async () => first.resolve({docs: signals('pending'), totalDocs: 7}))
 
-      expect(result.current.total).toBe(0)
-    }
-  )
+    expect(result.current.total).toBe(0)
+  })
+
+  it('drops a running request when the next container comes with its counts', async () => {
+    type Props = {id: string; counts?: {initialTotal: number; initialActive: number}}
+    const first = deferred<SignalsResponse>()
+    mockFetchSignals.mockReturnValueOnce(first.promise)
+    const {result, rerender} = await renderHook(
+      ({id, counts}: Props) => useContainerSignals(id, counts),
+      {initialProps: {id: 'WC-001'} as Props}
+    )
+
+    await rerender({id: 'WC-002', counts: {initialTotal: 3, initialActive: 1}})
+    await act(async () => first.resolve({docs: signals('pending'), totalDocs: 7}))
+
+    expect(result.current).toMatchObject({total: 3, active: 1, loading: false})
+  })
 })

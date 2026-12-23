@@ -10,7 +10,7 @@ import {
   Alert,
 } from 'react-native'
 import {useTranslation} from 'react-i18next'
-import {useFocusEffect} from 'expo-router'
+import {useFocusEffect, useRouter} from 'expo-router'
 import {ThumbsUp, ThumbsDown} from 'lucide-react-native'
 import {useAuth} from '@/contexts/AuthContext'
 import {fetchVerifiableMissions, submitMissionVerification} from '@/lib/payload'
@@ -18,19 +18,26 @@ import {missionColors, missionRadius, missionSpacing} from '@/styles/missionsThe
 import {fonts, fontSizes} from '@/styles/tokens'
 import {MissionLevelBadge} from '@/components/missions/MissionLevelBadge'
 import {DarPointsBadge} from '@/components/missions/DarPointsBadge'
+import {MissionsLoadError} from '@/components/missions/MissionsLoadError'
 import type {Mission} from '@/types/mission'
 
 export default function VerifyMissionsScreen() {
   const {t} = useTranslation()
+  const router = useRouter()
   const {token, user} = useAuth()
   const [missions, setMissions] = useState<Mission[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    if (!token) return
+    if (!token) {
+      setLoading(false)
+      return
+    }
     try {
       setLoading(true)
+      setError(null)
       const docs = await fetchVerifiableMissions(token)
       setMissions(
         docs.filter((m) => {
@@ -40,10 +47,11 @@ export default function VerifyMissionsScreen() {
       )
     } catch (err) {
       console.error('[VerifyMissions] Failed to load:', err)
+      setError(err instanceof Error ? err.message : t('missions.loadError'))
     } finally {
       setLoading(false)
     }
-  }, [token, user?.id])
+  }, [token, user?.id, t])
 
   useFocusEffect(
     useCallback(() => {
@@ -64,6 +72,21 @@ export default function VerifyMissionsScreen() {
     }
   }
 
+  if (!token) {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <Text style={styles.loginTitle}>{t('missions.loginRequiredTitle')}</Text>
+        <Text style={styles.emptyText}>{t('missions.loginRequiredBody')}</Text>
+        <TouchableOpacity
+          style={styles.loginButton}
+          onPress={() => router.push('/auth/login' as any)}
+        >
+          <Text style={styles.loginButtonText}>{t('auth.login')}</Text>
+        </TouchableOpacity>
+      </View>
+    )
+  }
+
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -79,9 +102,13 @@ export default function VerifyMissionsScreen() {
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.listContent}
       ListEmptyComponent={
-        <View style={styles.centered}>
-          <Text style={styles.emptyText}>{t('missions.noMissionsToVerify')}</Text>
-        </View>
+        error ? (
+          <MissionsLoadError message={error} onRetry={load} />
+        ) : (
+          <View style={styles.centered}>
+            <Text style={styles.emptyText}>{t('missions.noMissionsToVerify')}</Text>
+          </View>
+        )
       }
       renderItem={({item}) => (
         <View style={styles.card}>
@@ -142,6 +169,25 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.bodySm,
     color: missionColors.textMuted,
     textAlign: 'center',
+  },
+  loginTitle: {
+    fontFamily: fonts.bold,
+    fontSize: fontSizes.h2,
+    color: missionColors.textPrimary,
+    textAlign: 'center',
+    marginBottom: missionSpacing.xs,
+  },
+  loginButton: {
+    backgroundColor: missionColors.neonPrimary,
+    borderRadius: missionRadius.md,
+    paddingHorizontal: missionSpacing.lg,
+    paddingVertical: missionSpacing.sm,
+    marginTop: missionSpacing.md,
+  },
+  loginButtonText: {
+    fontFamily: fonts.semiBold,
+    fontSize: fontSizes.body,
+    color: missionColors.textOnNeon,
   },
   card: {
     backgroundColor: missionColors.surface,

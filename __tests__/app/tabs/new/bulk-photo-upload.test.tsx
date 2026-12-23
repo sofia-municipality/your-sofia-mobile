@@ -113,16 +113,13 @@ describe('BulkPhotoUploadScreen', () => {
       await press('bulkPhotoUpload.selectPhotos')
 
       expect(alertSpy).toHaveBeenCalledWith(
-        'common.permissionDenied',
+        'wasteContainers.permissionDenied',
         'bulkPhotoUpload.mediaLibraryPermissionRequired'
       )
       expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled()
     })
 
-    // BUG: bulk-photo-upload.tsx:45 titles this alert with t('common.permissionDenied'), a key that
-    // exists in neither translation (the text lives at wasteContainers.permissionDenied), so the
-    // user sees the raw key "common.permissionDenied" as the alert title.
-    it.failing('titles the denied-gallery alert with a translated text', async () => {
+    it('titles the denied-gallery alert with a translated text', async () => {
       picker.requestMediaLibraryPermissionsAsync.mockResolvedValue({status: 'denied'} as any)
       await renderScreen()
 
@@ -442,11 +439,8 @@ describe('BulkPhotoUploadScreen', () => {
 
   // Runs last: checks every key the tests above passed to t().
   it('has an English and a Bulgarian text for every key it uses', () => {
-    const knownMissing = ['common.permissionDenied'] // see the BUG test above
     const missing = [...mockUsedKeys].filter(
-      (key) =>
-        !knownMissing.includes(key) &&
-        (typeof lookup(en, key) !== 'string' || typeof lookup(bg, key) !== 'string')
+      (key) => typeof lookup(en, key) !== 'string' || typeof lookup(bg, key) !== 'string'
     )
 
     expect(mockUsedKeys.size).toBeGreaterThan(20)

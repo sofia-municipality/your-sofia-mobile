@@ -10,6 +10,7 @@ import {
 } from '@/lib/payload'
 import type {Mission} from '@/types/mission'
 import {useAuth} from '@/contexts/AuthContext'
+import {useLatestRequest} from './useLatestRequest'
 
 /**
  * Hook for the citizen-facing Missions quest board: loads the feed and wraps
@@ -128,8 +129,10 @@ export function useMission(id: string | undefined) {
   const [mission, setMission] = useState<Mission | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const startRequest = useLatestRequest()
 
   const refresh = useCallback(async () => {
+    const isLatest = startRequest()
     if (!id) {
       setMission(null)
       setError('Missing mission id')
@@ -140,14 +143,15 @@ export function useMission(id: string | undefined) {
       setLoading(true)
       setError(null)
       const doc = await fetchMissionById(id, token ?? undefined)
-      setMission(doc)
+      if (isLatest()) setMission(doc)
     } catch (err) {
+      if (!isLatest()) return
       console.error('[useMission] Failed to load mission:', err)
       setError(err instanceof Error ? err.message : 'Failed to load mission')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [id, token])
+  }, [id, token, startRequest])
 
   useEffect(() => {
     refresh()

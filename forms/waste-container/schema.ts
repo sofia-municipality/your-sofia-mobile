@@ -35,6 +35,8 @@ export type WasteContainerFormData = z.infer<typeof wasteContainerFormSchema>
 
 export interface WasteContainerFormProps {
   container?: WasteContainer
+  /** Prefills the location fields of a new container (e.g. from GPS) until the user edits them. */
+  initialLocation?: {latitude: number; longitude: number} | null
   onSubmit: (data: WasteContainerFormData) => Promise<void>
   onCancel: () => void
   isSubmitting?: boolean

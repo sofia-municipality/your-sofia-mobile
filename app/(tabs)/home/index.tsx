@@ -18,6 +18,7 @@ import {TopicFilter} from '../../../components/TopicFilter'
 import {NewsCard} from '../../../components/NewsCard'
 import {NewsMap} from '../../../components/NewsMap'
 import {useUpdates} from '../../../hooks/useUpdates'
+import {useRefreshOnFocus} from '../../../hooks/useRefreshOnFocus'
 import {useUpdateCategories} from '../../../hooks/useUpdateCategories'
 import {useSubscription} from '../../../hooks/useSubscription'
 import {useNotifications} from '../../../hooks/useNotifications'
@@ -41,7 +42,6 @@ export default function HomeScreen() {
   const router = useRouter()
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set(['all']))
   const [isMapView, setIsMapView] = useState(false)
-  const [isFirstFocus, setIsFirstFocus] = useState(true)
   const scrollViewRef = useRef<ScrollViewInstance>(null)
   const newsSectionRef = useRef<ViewInstance>(null)
   const bellScrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -112,15 +112,7 @@ export default function HomeScreen() {
   )
 
   // Refresh news when tab comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      if (isFirstFocus) {
-        setIsFirstFocus(false)
-        return
-      }
-      refresh()
-    }, [isFirstFocus, isMapView, refresh])
-  )
+  useRefreshOnFocus(refresh)
 
   return (
     <SafeAreaView style={styles.container}>

@@ -118,9 +118,7 @@ describe('useCollectionMetrics', () => {
     expect(Math.abs(requestedSpanMs(1) - DAY_MS)).toBeLessThanOrEqual(HOUR_MS)
   })
 
-  // BUG: requests are never cancelled, so switching ranges quickly (e.g. week ->
-  // day on the dashboard) can leave the slower, older range's data on screen.
-  it.failing('shows the latest range when an older request resolves last', async () => {
+  it('shows the latest range when an older request resolves last', async () => {
     const weekRequest = deferred<CollectionMetrics>()
     const dayRequest = deferred<CollectionMetrics>()
     mockFetch.mockReturnValueOnce(weekRequest.promise).mockReturnValueOnce(dayRequest.promise)

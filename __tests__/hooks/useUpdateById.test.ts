@@ -156,9 +156,7 @@ describe('useUpdateById', () => {
     await waitFor(() => expect(result.current.newsItem?.id).toBe('u-2'))
   })
 
-  // BUG: requests are never cancelled, so a slow response for the previous id
-  // replaces the update that belongs to the current id.
-  it.failing('keeps the latest update when an older request resolves last', async () => {
+  it('keeps the latest update when an older request resolves last', async () => {
     const first = deferred<UpdateMessage>()
     const second = deferred<UpdateMessage>()
     mockFetchUpdate.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)

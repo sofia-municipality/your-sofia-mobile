@@ -76,9 +76,15 @@ const extractApiErrorMessage = async (response: Response, fallback: string): Pro
   }
 }
 
+/** JWT segments are base64url: '-' and '_' instead of '+' and '/', and no '=' padding. */
+function decodeBase64Url(segment: string): string {
+  const base64 = segment.replace(/-/g, '+').replace(/_/g, '/')
+  return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4))
+}
+
 function isTokenExpired(token: string): boolean {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]))
+    const payload = JSON.parse(decodeBase64Url(token.split('.')[1]))
     return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()
   } catch {
     return true // treat malformed tokens as expired

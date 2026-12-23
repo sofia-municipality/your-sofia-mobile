@@ -10,6 +10,7 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('../../lib/payload', () => ({
   fetchNews: jest.fn(),
+  getMediaUrl: jest.requireActual('../../lib/payload').getMediaUrl,
 }))
 
 jest.mock('../../lib/environment', () => ({
@@ -156,9 +157,7 @@ describe('useNews', () => {
       expect(result.current.news[0].image).toBeUndefined()
     })
 
-    // BUG: absolute media URLs (which Payload returns when serverURL is set, see
-    // getMediaUrl in lib/payload) get the API URL prepended a second time.
-    it.failing('uses absolute media URLs as-is', async () => {
+    it('uses absolute media URLs as-is', async () => {
       mockFetchNews.mockResolvedValue({
         docs: [makeItem({image: {id: 'm-1', url: 'https://cdn.test/closure.jpg'}})],
       })

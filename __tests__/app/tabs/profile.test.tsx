@@ -230,12 +230,7 @@ describe('ProfileScreen', () => {
       await waitFor(async () => expect(await statNumbers()).toEqual(['7', '2', '120']))
     })
 
-    // BUG: opening the screen loads the stats three times and refreshes the user once.
-    // profile.tsx:126-132 loads them when the device id arrives; the language effect (134-140)
-    // fires again because deviceId changed; and the focus callback (143-157) changes identity
-    // with deviceId, so it re-runs after its "skip the first focus" flag was already used up,
-    // loading the stats a third time and calling refreshUser.
-    it.failing('requests the stats only once when the screen opens', async () => {
+    it('requests the stats only once when the screen opens', async () => {
       await renderScreen(CITIZEN)
       await waitFor(async () => expect(await statNumbers()).toEqual(['7', '2', '120']))
 

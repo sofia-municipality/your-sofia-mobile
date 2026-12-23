@@ -365,38 +365,30 @@ describe('SignalsScreen', () => {
     expect(mockGetReporterId).toHaveBeenCalledTimes(1)
   })
 
-  // BUG: the "skip the first focus" guard flips isFirstFocus, which recreates the focus
-  // callback, so useFocusEffect runs it again immediately and loads a second time.
-  it.failing('loads the signals once when the screen opens', async () => {
+  it('loads the signals once when the screen opens', async () => {
     await renderSignals()
 
     expect(mockFetchSignals).toHaveBeenCalledTimes(1)
   })
 
-  // BUG: nothing discards an older response. The chips stay visible during pull-to-refresh,
-  // so a slow "all" refresh that lands after the user switched to "mine" replaces their
-  // own signals while the "mine" chip is still selected.
-  it.failing(
-    'shows the signals of the selected filter when an older request finishes last',
-    async () => {
-      let slowAll = false
-      mockFetchSignals.mockImplementation(async (params: {reporterUserId?: number}) => {
-        if (params.reporterUserId) return page([signal({id: '1', title: 'My signal'})])
-        if (slowAll) await sleep(30)
-        return page([signal({id: '2', title: "Someone else's signal"})])
-      })
-      await renderSignals()
-      await fireEvent.press(chip('signals.allSignals'))
-      await flush()
+  it('shows the signals of the selected filter when an older request finishes last', async () => {
+    let slowAll = false
+    mockFetchSignals.mockImplementation(async (params: {reporterUserId?: number}) => {
+      if (params.reporterUserId) return page([signal({id: '1', title: 'My signal'})])
+      if (slowAll) await sleep(30)
+      return page([signal({id: '2', title: "Someone else's signal"})])
+    })
+    await renderSignals()
+    await fireEvent.press(chip('signals.allSignals'))
+    await flush()
 
-      slowAll = true
-      await act(async () => refreshControl().props.onRefresh())
-      await fireEvent.press(chip('signals.mySignals'))
-      await act(() => sleep(60))
+    slowAll = true
+    await act(async () => refreshControl().props.onRefresh())
+    await fireEvent.press(chip('signals.mySignals'))
+    await act(() => sleep(60))
 
-      expect(chip('signals.mySignals').props.accessibilityState).toEqual({selected: true})
-      expect(screen.getByText('My signal')).toBeVisible()
-      expect(screen.queryByText("Someone else's signal")).toBeNull()
-    }
-  )
+    expect(chip('signals.mySignals').props.accessibilityState).toEqual({selected: true})
+    expect(screen.getByText('My signal')).toBeVisible()
+    expect(screen.queryByText("Someone else's signal")).toBeNull()
+  })
 })

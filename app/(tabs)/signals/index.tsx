@@ -14,6 +14,8 @@ import {useBellAction} from '../../../contexts/BellActionContext'
 import {fetchSignals} from '../../../lib/payload'
 import {getUniqueReporterId} from '../../../lib/deviceId'
 import {useNotifications} from '../../../hooks/useNotifications'
+import {useRefreshOnFocus} from '../../../hooks/useRefreshOnFocus'
+import {useLatestRequest} from '../../../hooks/useLatestRequest'
 import {useAuth} from '@/contexts/AuthContext'
 import type {Signal} from '../../../types/signal'
 import {AlertCircle, Clock, CheckCircle, XCircle} from 'lucide-react-native'
@@ -30,7 +32,6 @@ export default function SignalsScreen() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [isFirstFocus, setIsFirstFocus] = useState(true)
   const [filter, setFilter] = useState<'all' | 'mine'>(() =>
     containerReferenceId ? 'all' : 'mine'
   )
@@ -51,8 +52,13 @@ export default function SignalsScreen() {
     }, [registerBellAction, handleCreateSignal])
   )
 
+  const startRequest = useLatestRequest()
+
   const loadSignals = useCallback(
     async (isRefreshing = false) => {
+      // The filter chips stay usable during pull-to-refresh: a slower response for the previous
+      // filter must not replace the signals of the one now selected.
+      const isLatest = startRequest()
       try {
         if (!isRefreshing) setLoading(true)
         setError(null)
@@ -65,16 +71,19 @@ export default function SignalsScreen() {
           containerReferenceId: containerReferenceId,
           ...(filter === 'mine' ? {reporterUserId: user?.id} : {}),
         })
-        setSignals(response.docs)
+        if (isLatest()) setSignals(response.docs)
       } catch (err) {
+        if (!isLatest()) return
         console.error('Error loading signals:', err)
         setError(err instanceof Error ? err.message : t('signals.error'))
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        if (isLatest()) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     },
-    [t, containerReferenceId, filter, isAuthenticated, user]
+    [t, containerReferenceId, filter, isAuthenticated, user, startRequest]
   )
 
   useEffect(() => {
@@ -83,15 +92,7 @@ export default function SignalsScreen() {
   }, [loadSignals])
 
   // Refresh signals when tab comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      if (isFirstFocus) {
-        setIsFirstFocus(false)
-        return
-      }
-      loadSignals()
-    }, [isFirstFocus, loadSignals])
-  )
+  useRefreshOnFocus(loadSignals)
 
   const onRefresh = () => {
     setRefreshing(true)

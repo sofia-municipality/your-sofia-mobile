@@ -35,6 +35,7 @@ import {
   type ContainerCluster,
 } from '../../../lib/payload'
 import {colors, fonts, fontSizes, spacing} from '@/styles/tokens'
+import {useLocationWatch} from '@/hooks/useLocationWatch'
 import {useAuth} from '../../../contexts/AuthContext'
 import {
   type WasteContainer,
@@ -95,7 +96,6 @@ export default function WasteContainers({onOpenAR}: {onOpenAR?: () => void}) {
   const [followMe, setFollowMe] = useState(true)
   const loadingRef = useRef(false)
   const isMountedRef = useRef(true)
-  const watchRef = useRef<any>(null)
   const regionDeltaRef = useRef<{latitudeDelta: number; longitudeDelta: number}>({
     latitudeDelta: 0.01,
     longitudeDelta: 0.01,
@@ -110,10 +110,6 @@ export default function WasteContainers({onOpenAR}: {onOpenAR?: () => void}) {
     return () => {
       isMountedRef.current = false
       loadingRef.current = false
-      if (watchRef.current) {
-        watchRef.current.remove()
-        watchRef.current = null
-      }
       if (clusterDebounceRef.current) clearTimeout(clusterDebounceRef.current)
     }
   }, [])
@@ -201,7 +197,11 @@ export default function WasteContainers({onOpenAR}: {onOpenAR?: () => void}) {
     [selectedStateFilters, t]
   )
 
-  // Initial cluster fetch using the default region (before the user pans)
+  // Fetch the clusters when the screen opens (before the user pans), when the user's location
+  // changes and when the filters change (fetchClusters depends on them). One effect, so the
+  // starting area is requested once. mapCenter is intentionally excluded: map-move fetches are
+  // already handled by the debounced onRegionChangeComplete handler, and including it here would
+  // fire a duplicate identical request on every pan.
   useEffect(() => {
     const center = mapCenter || {
       latitude: location?.coords.latitude ?? 42.683,
@@ -210,20 +210,7 @@ export default function WasteContainers({onOpenAR}: {onOpenAR?: () => void}) {
     const {latitudeDelta, longitudeDelta} = regionDeltaRef.current
     fetchClusters({...center, latitudeDelta, longitudeDelta})
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location])
-
-  useEffect(() => {
-    const center = mapCenter || {
-      latitude: location?.coords.latitude ?? 42.683,
-      longitude: location?.coords.longitude ?? 23.315,
-    }
-    const {latitudeDelta, longitudeDelta} = regionDeltaRef.current
-    fetchClusters({...center, latitudeDelta, longitudeDelta})
-    // mapCenter and location are intentionally excluded: map-move fetches are already
-    // handled by the debounced onRegionChangeComplete handler. Including them here
-    // would fire a duplicate identical request on every pan.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStateFilters, fetchClusters])
+  }, [location, fetchClusters])
 
   useEffect(() => {
     ;(async () => {
@@ -264,53 +251,16 @@ export default function WasteContainers({onOpenAR}: {onOpenAR?: () => void}) {
     }
   }, [location, followMe])
 
-  useEffect(() => {
-    let mounted = true
-
-    const startWatching = async () => {
-      try {
-        if (permissionStatus !== 'granted') {
-          const {status} = await Location.requestForegroundPermissionsAsync()
-          setPermissionStatus(status)
-          if (status !== 'granted') return
-        }
-
-        if (watchRef.current) return
-
-        watchRef.current = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.BestForNavigation,
-            timeInterval: 5000,
-            distanceInterval: 5,
-          },
-          (pos) => {
-            if (!mounted) return
-            locationRef.current = pos
-            setLocation(pos)
-          }
-        )
-      } catch (error) {
-        console.error('Error starting location watch:', error)
-      }
+  // Follow-me location watch. Permission is asked for above and by the permission prompt, which
+  // is shown instead of the map until it is granted.
+  useLocationWatch(
+    followMe && permissionStatus === 'granted',
+    {accuracy: Location.Accuracy.BestForNavigation, timeInterval: 5000, distanceInterval: 5},
+    (pos) => {
+      locationRef.current = pos
+      setLocation(pos)
     }
-
-    if (followMe) {
-      startWatching()
-    } else {
-      if (watchRef.current) {
-        watchRef.current.remove()
-        watchRef.current = null
-      }
-    }
-
-    return () => {
-      mounted = false
-      if (watchRef.current) {
-        watchRef.current.remove()
-        watchRef.current = null
-      }
-    }
-  }, [followMe, permissionStatus])
+  )
 
   const zoomIn = () => {
     if (!mapRef.current) return

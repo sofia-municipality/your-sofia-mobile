@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react'
 import {fetchCollectionMetrics, CollectionMetrics} from '../lib/payload'
+import {useLatestRequest} from './useLatestRequest'
 
 export type MetricsRange = 'day' | 'week' | 'month'
 
@@ -23,20 +24,22 @@ export function useCollectionMetrics(range: MetricsRange): UseCollectionMetricsR
   const [data, setData] = useState<CollectionMetrics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const startRequest = useLatestRequest()
 
   const load = useCallback(async () => {
+    const isLatest = startRequest()
     setLoading(true)
     setError(null)
     try {
       const {from, to} = buildDates(range)
       const result = await fetchCollectionMetrics(from, to)
-      setData(result)
+      if (isLatest()) setData(result)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load metrics')
+      if (isLatest()) setError(e instanceof Error ? e.message : 'Failed to load metrics')
     } finally {
-      setLoading(false)
+      if (isLatest()) setLoading(false)
     }
-  }, [range])
+  }, [range, startRequest])
 
   useEffect(() => {
     load()

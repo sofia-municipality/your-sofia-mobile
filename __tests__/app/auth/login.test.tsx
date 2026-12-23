@@ -153,7 +153,7 @@ describe('LoginScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', {name: 'auth.forgotPassword'}))
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/auth/forgot-password')
+    expect(mockRouter.push).toHaveBeenCalledWith({pathname: '/auth/forgot-password', params: {}})
   })
 
   it('opens the registration screen', async () => {
@@ -161,7 +161,22 @@ describe('LoginScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', {name: 'auth.register'}))
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/auth/register')
+    expect(mockRouter.push).toHaveBeenCalledWith({pathname: '/auth/register', params: {}})
+  })
+
+  it.each([
+    ['auth.forgotPassword', '/auth/forgot-password'],
+    ['auth.register', '/auth/register'],
+  ])('passes where the user was going on from %s', async (button, pathname) => {
+    mockParams = {returnTo: '/(tabs)/new/new-signal'}
+    await render(<LoginScreen />)
+
+    await fireEvent.press(screen.getByRole('button', {name: button}))
+
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname,
+      params: {returnTo: '/(tabs)/new/new-signal'},
+    })
   })
 
   describe('resending the verification email', () => {

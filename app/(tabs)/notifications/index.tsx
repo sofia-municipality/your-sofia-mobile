@@ -72,11 +72,15 @@ export default function NotificationsScreen() {
     })
   }
 
+  // Every chip is on. Compared by slug, not by count: a saved category without a chip (such as
+  // "uncategorized") must not stand in for a chip that is off.
+  const allSelected = CATEGORY_DISPLAY_ORDER.every((slug) => selectedSlugs.has(slug))
+
   const toggleAll = () => {
-    if (selectedSlugs.size === CATEGORY_DISPLAY_ORDER.length) {
+    if (allSelected) {
       setSelectedSlugs(new Set())
     } else {
-      setSelectedSlugs(new Set(CATEGORY_DISPLAY_ORDER))
+      setSelectedSlugs((prev) => new Set([...prev, ...CATEGORY_DISPLAY_ORDER]))
     }
   }
 
@@ -154,8 +158,6 @@ export default function NotificationsScreen() {
       </SafeAreaView>
     )
   }
-
-  const allSelected = selectedSlugs.size === CATEGORY_DISPLAY_ORDER.length
 
   return (
     <SafeAreaView style={styles.container}>

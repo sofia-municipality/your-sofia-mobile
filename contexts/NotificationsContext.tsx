@@ -9,8 +9,9 @@ import {getUniqueReporterId} from '../lib/deviceId'
 import {environmentManager} from '../lib/environment'
 const PUSH_TOKEN_KEY = 'pushToken'
 const UNREAD_COUNT_KEY = 'unreadNotificationCount'
-const CLOSED_SIGNALS_KEY = 'closedSignalsCount'
 const UPDATED_SIGNAL_IDS_KEY = 'updatedSignalIds'
+// No longer used: the Signals badge is now the number of updated signals. Removed on start.
+const LEGACY_CLOSED_SIGNALS_KEY = 'closedSignalsCount'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -25,8 +26,8 @@ interface NotificationsContextValue {
   expoPushToken: string | null
   unreadCount: number
   clearUnreadCount: () => Promise<void>
+  /** The Signals tab badge: how many of the user's signals have updates they haven't seen. */
   closedSignalsCount: number
-  clearClosedSignalsCount: () => Promise<void>
   updatedSignalIds: string[]
   removeUpdatedSignalId: (signalId: string) => Promise<void>
   clearUpdatedSignalIds: () => Promise<void>
@@ -39,23 +40,30 @@ export function NotificationsProvider({children}: {children: React.ReactNode}) {
   const router = useRouter()
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null)
   const [unreadCount, setUnreadCount] = useState(0)
-  const [closedSignalsCount, setClosedSignalsCount] = useState(0)
   const [updatedSignalIds, setUpdatedSignalIds] = useState<string[]>([])
   const notificationListener = useRef<Notifications.Subscription | null>(null)
   const responseListener = useRef<Notifications.Subscription | null>(null)
+  const storageQueueRef = useRef<Promise<void>>(Promise.resolve())
+
+  // Each change below reads a stored value, updates it and writes it back. Notifications can
+  // arrive together, so the changes run one after another; otherwise both would read the old
+  // value and one update would be lost.
+  const serialize = (change: () => Promise<void>) => {
+    const run = storageQueueRef.current.then(change).catch(() => {})
+    storageQueueRef.current = run
+    return run
+  }
 
   useEffect(() => {
     loadStoredPushToken()
     registerAndSendToken()
 
     loadUnreadCount()
-    loadClosedSignalsCount()
     loadUpdatedSignalIds()
 
     notificationListener.current = Notifications.addNotificationReceivedListener((notification) => {
       const notifData = notification.request.content.data as Record<string, unknown> | undefined
       if (notifData?.type === 'signal-status-update' || notifData?.type === 'signal-closed') {
-        incrementClosedSignalsCount()
         const signalId = notifData.signalId as string | undefined
         if (signalId) addUpdatedSignalId(signalId)
       } else {
@@ -84,12 +92,13 @@ export function NotificationsProvider({children}: {children: React.ReactNode}) {
     }
   }, [])
 
-  const loadUnreadCount = async () => {
-    try {
-      const count = await AsyncStorage.getItem(UNREAD_COUNT_KEY)
-      setUnreadCount(count ? parseInt(count, 10) : 0)
-    } catch {}
-  }
+  const loadUnreadCount = () =>
+    serialize(async () => {
+      try {
+        const count = await AsyncStorage.getItem(UNREAD_COUNT_KEY)
+        setUnreadCount(count ? parseInt(count, 10) : 0)
+      } catch {}
+    })
 
   const loadStoredPushToken = async () => {
     try {
@@ -100,85 +109,67 @@ export function NotificationsProvider({children}: {children: React.ReactNode}) {
     } catch {}
   }
 
-  const loadClosedSignalsCount = async () => {
-    try {
-      const count = await AsyncStorage.getItem(CLOSED_SIGNALS_KEY)
-      setClosedSignalsCount(count ? parseInt(count, 10) : 0)
-    } catch {}
-  }
+  const loadUpdatedSignalIds = () =>
+    serialize(async () => {
+      try {
+        const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
+        setUpdatedSignalIds(stored ? JSON.parse(stored) : [])
+      } catch {}
+      try {
+        await AsyncStorage.removeItem(LEGACY_CLOSED_SIGNALS_KEY)
+      } catch {}
+    })
 
-  const loadUpdatedSignalIds = async () => {
-    try {
-      const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
-      setUpdatedSignalIds(stored ? JSON.parse(stored) : [])
-    } catch {}
-  }
+  const incrementUnreadCount = () =>
+    serialize(async () => {
+      try {
+        const stored = await AsyncStorage.getItem(UNREAD_COUNT_KEY)
+        const newCount = (stored ? parseInt(stored, 10) : 0) + 1
+        setUnreadCount(newCount)
+        await AsyncStorage.setItem(UNREAD_COUNT_KEY, newCount.toString())
+      } catch {}
+    })
 
-  const incrementUnreadCount = async () => {
-    try {
-      const stored = await AsyncStorage.getItem(UNREAD_COUNT_KEY)
-      const newCount = (stored ? parseInt(stored, 10) : 0) + 1
-      setUnreadCount(newCount)
-      await AsyncStorage.setItem(UNREAD_COUNT_KEY, newCount.toString())
-    } catch {}
-  }
+  const addUpdatedSignalId = (signalId: string) =>
+    serialize(async () => {
+      try {
+        const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
+        const current: string[] = stored ? JSON.parse(stored) : []
+        if (!current.includes(signalId)) {
+          const updated = [...current, signalId]
+          setUpdatedSignalIds(updated)
+          await AsyncStorage.setItem(UPDATED_SIGNAL_IDS_KEY, JSON.stringify(updated))
+        }
+      } catch {}
+    })
 
-  const incrementClosedSignalsCount = async () => {
-    try {
-      const stored = await AsyncStorage.getItem(CLOSED_SIGNALS_KEY)
-      const newCount = (stored ? parseInt(stored, 10) : 0) + 1
-      setClosedSignalsCount(newCount)
-      await AsyncStorage.setItem(CLOSED_SIGNALS_KEY, newCount.toString())
-    } catch {}
-  }
-
-  const addUpdatedSignalId = async (signalId: string) => {
-    try {
-      const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
-      const current: string[] = stored ? JSON.parse(stored) : []
-      if (!current.includes(signalId)) {
-        const updated = [...current, signalId]
+  const removeUpdatedSignalId = (signalId: string) =>
+    serialize(async () => {
+      try {
+        const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
+        const current: string[] = stored ? JSON.parse(stored) : []
+        if (!current.includes(signalId)) return
+        const updated = current.filter((id) => id !== signalId)
         setUpdatedSignalIds(updated)
         await AsyncStorage.setItem(UPDATED_SIGNAL_IDS_KEY, JSON.stringify(updated))
-      }
-    } catch {}
-  }
+      } catch {}
+    })
 
-  const removeUpdatedSignalId = async (signalId: string) => {
-    try {
-      const stored = await AsyncStorage.getItem(UPDATED_SIGNAL_IDS_KEY)
-      const current: string[] = stored ? JSON.parse(stored) : []
-      if (!current.includes(signalId)) return
-      const updated = current.filter((id) => id !== signalId)
-      setUpdatedSignalIds(updated)
-      await AsyncStorage.setItem(UPDATED_SIGNAL_IDS_KEY, JSON.stringify(updated))
-      const countStored = await AsyncStorage.getItem(CLOSED_SIGNALS_KEY)
-      const newCount = Math.max(0, (countStored ? parseInt(countStored, 10) : 0) - 1)
-      setClosedSignalsCount(newCount)
-      await AsyncStorage.setItem(CLOSED_SIGNALS_KEY, newCount.toString())
-    } catch {}
-  }
+  const clearUnreadCount = () =>
+    serialize(async () => {
+      try {
+        setUnreadCount(0)
+        await AsyncStorage.setItem(UNREAD_COUNT_KEY, '0')
+      } catch {}
+    })
 
-  const clearUnreadCount = async () => {
-    try {
-      setUnreadCount(0)
-      await AsyncStorage.setItem(UNREAD_COUNT_KEY, '0')
-    } catch {}
-  }
-
-  const clearClosedSignalsCount = async () => {
-    try {
-      setClosedSignalsCount(0)
-      await AsyncStorage.setItem(CLOSED_SIGNALS_KEY, '0')
-    } catch {}
-  }
-
-  const clearUpdatedSignalIds = async () => {
-    try {
-      setUpdatedSignalIds([])
-      await AsyncStorage.setItem(UPDATED_SIGNAL_IDS_KEY, JSON.stringify([]))
-    } catch {}
-  }
+  const clearUpdatedSignalIds = () =>
+    serialize(async () => {
+      try {
+        setUpdatedSignalIds([])
+        await AsyncStorage.setItem(UPDATED_SIGNAL_IDS_KEY, JSON.stringify([]))
+      } catch {}
+    })
 
   const registerAndSendToken = async () => {
     console.log('[Notifications] registerAndSendToken called')
@@ -224,8 +215,7 @@ export function NotificationsProvider({children}: {children: React.ReactNode}) {
         expoPushToken,
         unreadCount,
         clearUnreadCount,
-        closedSignalsCount,
-        clearClosedSignalsCount,
+        closedSignalsCount: updatedSignalIds.length,
         updatedSignalIds,
         removeUpdatedSignalId,
         clearUpdatedSignalIds,

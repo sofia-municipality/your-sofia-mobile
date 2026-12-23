@@ -4,7 +4,8 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-na
 import RegisterScreen from '../../../app/auth/register'
 
 const mockRegister = jest.fn()
-const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()}
+const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismissTo: jest.fn()}
+let mockParams: {returnTo?: string} = {}
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({t: (key: string) => key}),
@@ -12,6 +13,7 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
 }))
 
 jest.mock('../../../contexts/AuthContext', () => ({
@@ -44,6 +46,7 @@ describe('RegisterScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockParams = {}
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
   })
 
@@ -132,7 +135,7 @@ describe('RegisterScreen', () => {
     expect(alertSpy).toHaveBeenCalledWith('auth.verifyEmailTitle', 'auth.verifyEmailMessage', [
       expect.objectContaining({text: 'auth.login'}),
     ])
-    expect(mockRouter.replace).not.toHaveBeenCalled()
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled()
   })
 
   it('opens the login screen from the confirmation', async () => {
@@ -144,7 +147,7 @@ describe('RegisterScreen', () => {
     const [, , buttons] = alertSpy.mock.calls[0] as [string, string, AlertButton[]]
     buttons[0].onPress!()
 
-    expect(mockRouter.replace).toHaveBeenCalledWith('/auth/login')
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({pathname: '/auth/login', params: {}})
   })
 
   it('shows the error message when registration fails', async () => {
@@ -193,6 +196,18 @@ describe('RegisterScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
 
-    expect(mockRouter.back).toHaveBeenCalledTimes(1)
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({pathname: '/auth/login', params: {}})
+  })
+
+  it('hands the login screen back where the user was going', async () => {
+    mockParams = {returnTo: '/(tabs)/new/new-signal'}
+    await render(<RegisterScreen />)
+
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
+
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({
+      pathname: '/auth/login',
+      params: {returnTo: '/(tabs)/new/new-signal'},
+    })
   })
 })

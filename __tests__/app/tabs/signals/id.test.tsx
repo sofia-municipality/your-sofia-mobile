@@ -307,7 +307,7 @@ describe('SignalDetailsScreen', () => {
             {
               uri: 'file:///new.jpg',
               type: 'image/jpeg',
-              name: expect.stringMatching(/^signal-11-\d+\.jpg$/),
+              name: expect.stringMatching(/^signal-11-\d+-0\.jpg$/),
             },
           ],
           existingPhotoIds: [3],
@@ -396,9 +396,7 @@ describe('SignalDetailsScreen', () => {
       expect(mockUpdateSignal).not.toHaveBeenCalled()
     })
 
-    // BUG: every new photo is named `signal-<id>-<Date.now()>.jpg` inside one synchronous
-    // map, so photos added in the same edit almost always get the same file name.
-    it.failing('gives each new photo in one update its own file name', async () => {
+    it('gives each new photo in one update its own file name', async () => {
       // Pins the clock so the test is deterministic; a real map rarely crosses a millisecond.
       jest.spyOn(Date, 'now').mockReturnValue(1_763_300_000_000)
       mockFormValues = {

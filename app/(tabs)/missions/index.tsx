@@ -17,6 +17,7 @@ import {missionColors, missionSpacing} from '@/styles/missionsTheme'
 import {fonts, fontSizes} from '@/styles/tokens'
 import {MissionCard} from '@/components/missions/MissionCard'
 import {DarPointsBadge} from '@/components/missions/DarPointsBadge'
+import {MissionsLoadError} from '@/components/missions/MissionsLoadError'
 import type {Mission, MissionLevel} from '@/types/mission'
 
 const LEVEL_ORDER: MissionLevel[] = [
@@ -34,7 +35,7 @@ export default function MissionsScreen() {
   const {t} = useTranslation()
   const router = useRouter()
   const {isAuthenticated, user} = useAuth()
-  const {missions, loading, refresh} = useMissions()
+  const {missions, loading, error, refresh} = useMissions()
 
   useFocusEffect(
     useCallback(() => {
@@ -117,9 +118,13 @@ export default function MissionsScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.centered}>
-              <Text style={styles.emptyBody}>{t('missions.noMissionsAvailable')}</Text>
-            </View>
+            error ? (
+              <MissionsLoadError message={error} onRetry={refresh} />
+            ) : (
+              <View style={styles.centered}>
+                <Text style={styles.emptyBody}>{t('missions.noMissionsAvailable')}</Text>
+              </View>
+            )
           }
         />
       )}

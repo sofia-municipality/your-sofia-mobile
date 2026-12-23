@@ -333,9 +333,7 @@ describe('MissionDetailScreen', () => {
       expect(screen.queryByText(/missions.form.inspector/)).toBeNull()
     })
 
-    // BUG: the card is shown when the inspector has only an email, but the label always
-    // appends `inspector.name`, so it reads "Inspector: undefined".
-    it.failing('does not print "undefined" for an inspector without a name', async () => {
+    it('does not print "undefined" for an inspector without a name', async () => {
       withMission({...baseMission, inspector: {email: 'maria@sofia.bg'}})
 
       await render(<MissionDetailScreen />)

@@ -3,7 +3,8 @@ import {Alert} from 'react-native'
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react-native'
 import ForgotPasswordScreen from '../../../app/auth/forgot-password'
 
-const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn()}
+const mockRouter = {back: jest.fn(), replace: jest.fn(), push: jest.fn(), dismissTo: jest.fn()}
+let mockParams: {returnTo?: string} = {}
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({t: (key: string) => key}),
@@ -11,6 +12,7 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
 }))
 
 jest.mock('lucide-react-native', () => ({
@@ -35,6 +37,7 @@ describe('ForgotPasswordScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockParams = {}
     global.fetch = jest.fn().mockResolvedValue({ok: true, json: async () => ({})}) as never
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
   })
@@ -80,7 +83,7 @@ describe('ForgotPasswordScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/auth/login')
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({pathname: '/auth/login', params: {}})
   })
 
   it('shows the API error message', async () => {
@@ -148,6 +151,18 @@ describe('ForgotPasswordScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
 
-    expect(mockRouter.push).toHaveBeenCalledWith('/auth/login')
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({pathname: '/auth/login', params: {}})
+  })
+
+  it('hands the login screen back where the user was going', async () => {
+    mockParams = {returnTo: '/(tabs)/new/new-signal'}
+    await render(<ForgotPasswordScreen />)
+
+    await fireEvent.press(screen.getByRole('button', {name: 'auth.login'}))
+
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith({
+      pathname: '/auth/login',
+      params: {returnTo: '/(tabs)/new/new-signal'},
+    })
   })
 })

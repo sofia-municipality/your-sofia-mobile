@@ -194,7 +194,7 @@ export default function ArView({onClose}: ArViewProps) {
         // ignore
       }
 
-      watchRef.current = await Location.watchPositionAsync(
+      const subscription = await Location.watchPositionAsync(
         {accuracy: Location.Accuracy.BestForNavigation, timeInterval: 3000, distanceInterval: 10},
         (pos) => {
           if (!isMountedRef.current) return
@@ -216,6 +216,12 @@ export default function ArView({onClose}: ArViewProps) {
           }
         }
       )
+      // The view may have closed while the watch was starting: the unmount cleanup has already run.
+      if (isMountedRef.current) {
+        watchRef.current = subscription
+      } else {
+        subscription.remove()
+      }
     })()
   }, [loadContainers])
 

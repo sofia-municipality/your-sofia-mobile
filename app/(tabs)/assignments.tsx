@@ -313,7 +313,7 @@ export default function AssignmentsScreen() {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>{t('common.loading')}</Text>
+                <Text style={styles.emptyText}>{t('assignments.noContainers')}</Text>
               </View>
             }
             renderItem={({item}) => {

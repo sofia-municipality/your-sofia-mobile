@@ -1,4 +1,4 @@
-import React, {forwardRef, useImperativeHandle} from 'react'
+import React, {forwardRef, useEffect, useImperativeHandle} from 'react'
 import {View, Text, TextInput, TouchableOpacity, ScrollView} from 'react-native'
 import {useForm, Controller} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
@@ -16,7 +16,15 @@ import {NumberInput} from '@/components/NumberInput'
 
 export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
   (
-    {container, onSubmit, onCancel, isSubmitting = false, isEditing = true, canEdit = false},
+    {
+      container,
+      initialLocation,
+      onSubmit,
+      onCancel,
+      isSubmitting = false,
+      isEditing = true,
+      canEdit = false,
+    },
     ref
   ) => {
     const {t} = useTranslation()
@@ -24,7 +32,8 @@ export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
     const {
       control,
       handleSubmit,
-      formState: {errors},
+      formState: {errors, dirtyFields},
+      setValue,
       watch,
     } = useForm<WasteContainerFormData>({
       resolver: zodResolver(wasteContainerFormSchema),
@@ -56,6 +65,14 @@ export const WasteContainerForm = forwardRef<any, WasteContainerFormProps>(
             notes: '',
           },
     })
+
+    // Follow GPS into the location fields of a new container until the user edits them manually.
+    useEffect(() => {
+      if (container || !initialLocation) return
+      if (dirtyFields.location?.latitude || dirtyFields.location?.longitude) return
+      setValue('location.latitude', initialLocation.latitude)
+      setValue('location.longitude', initialLocation.longitude)
+    }, [container, initialLocation, dirtyFields, setValue])
 
     // Expose handleSubmit to parent component
     useImperativeHandle(ref, () => ({

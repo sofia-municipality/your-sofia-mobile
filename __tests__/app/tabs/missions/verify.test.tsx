@@ -12,12 +12,14 @@ jest.mock('react-i18next', () => ({
 }))
 
 const mockFocusListeners = new Set<() => void>()
+const mockRouter = {push: jest.fn()}
 
 // Mirrors expo-router: the effect runs while the screen is focused, again whenever the
 // callback changes, and again on every later focus event.
 jest.mock('expo-router', () => {
   const {useEffect} = require('react')
   return {
+    useRouter: () => mockRouter,
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(() => {
         let cleanup = effect()
@@ -234,9 +236,7 @@ describe('VerifyMissionsScreen', () => {
     })
   })
 
-  // BUG: `load` returns before clearing `loading` when there is no token, so a signed-out
-  // user who reaches this screen (e.g. through a link) is left with a spinner forever.
-  it.failing('does not spin forever without a session', async () => {
+  it('does not spin forever without a session', async () => {
     mockAuth = {token: null, user: null}
 
     await renderVerify()
@@ -245,12 +245,36 @@ describe('VerifyMissionsScreen', () => {
     expect(spinners()).toHaveLength(0)
   })
 
-  // BUG: a failed load is only logged; the screen then claims there is nothing to verify.
-  it.failing('tells the user when the missions could not be loaded', async () => {
+  it('asks a signed-out user to log in', async () => {
+    mockAuth = {token: null, user: null}
+    await renderVerify()
+
+    expect(screen.getByText('missions.loginRequiredTitle')).toBeVisible()
+    await fireEvent.press(screen.getByText('auth.login'))
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/auth/login')
+  })
+
+  it('tells the user when the missions could not be loaded', async () => {
     mockFetch.mockRejectedValue(new Error('Network request failed'))
 
     await renderVerify()
 
     expect(screen.queryByText('missions.noMissionsToVerify')).toBeNull()
+    expect(screen.getByText('missions.loadError')).toBeVisible()
+    expect(screen.getByText('Network request failed')).toBeVisible()
+  })
+
+  it('retries a failed load', async () => {
+    mockFetch.mockRejectedValueOnce(new Error('Network request failed'))
+    await renderVerify()
+    mockFetch.mockResolvedValue([])
+
+    await fireEvent.press(screen.getByRole('button', {name: 'common.retry'}))
+    await flush()
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('missions.loadError')).toBeNull()
+    expect(screen.getByText('missions.noMissionsToVerify')).toBeVisible()
   })
 })

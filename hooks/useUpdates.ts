@@ -8,6 +8,7 @@ import {
   mapUpdateMessageToNewsItem,
 } from '@/lib/updatesApi'
 import type {NewsItem} from '@/types/news'
+import {useLatestRequest} from './useLatestRequest'
 
 interface UseUpdatesOptions {
   pushToken?: string | null
@@ -32,6 +33,7 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
   const lastRequestKeyRef = useRef<string | null>(null)
   const lastFailureKeyRef = useRef<string | null>(null)
   const lastFailureAtRef = useRef<number>(0)
+  const startRequest = useLatestRequest()
 
   const buildRequestKey = useCallback(() => {
     const boundsKey = options.bounds
@@ -56,12 +58,10 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
 
   const loadUpdates = useCallback(
     async (force: boolean = false) => {
-      if (options.enabled === false) {
-        setLoading(false)
-        return
-      }
-
-      if (options.bounds === null) {
+      if (options.enabled === false || options.bounds === null) {
+        // Nothing to load now; a response still on its way is for options no longer shown.
+        startRequest()
+        inFlightRef.current = false
         setLoading(false)
         return
       }
@@ -75,7 +75,7 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
       if (
         !force &&
         hasLoadedRef.current &&
-        !error &&
+        lastFailureKeyRef.current === null &&
         lastRequestKeyRef.current === requestKey &&
         !options.bounds
       ) {
@@ -89,6 +89,9 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
       ) {
         return
       }
+
+      // A newer request (other filters, or a forced refresh) makes this one's response stale.
+      const isLatest = startRequest()
 
       try {
         inFlightRef.current = true
@@ -113,6 +116,7 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
             return []
           }),
         ])
+        if (!isLatest()) return
 
         const sourcesById = mapSourcesById(sources)
 
@@ -125,13 +129,16 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
         lastFailureKeyRef.current = null
         lastFailureAtRef.current = 0
       } catch (err) {
+        if (!isLatest()) return
         console.error('Error loading updates:', err)
         lastFailureKeyRef.current = requestKey
         lastFailureAtRef.current = Date.now()
         setError(err instanceof Error ? err.message : 'Failed to load updates')
       } finally {
-        inFlightRef.current = false
-        setLoading(false)
+        if (isLatest()) {
+          inFlightRef.current = false
+          setLoading(false)
+        }
       }
     },
     [
@@ -141,11 +148,11 @@ export function useUpdates(options: UseUpdatesOptions = {}) {
       options.limit,
       options.timespanEndGte,
       pushToken,
-      error,
       buildRequestKey,
       FAILURE_COOLDOWN_MS,
       categoriesKey,
       i18n.language,
+      startRequest,
     ]
   )
 
