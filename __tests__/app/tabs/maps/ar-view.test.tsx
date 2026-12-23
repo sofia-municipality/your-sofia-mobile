@@ -286,11 +286,7 @@ describe('ArView', () => {
       expect(subscription.remove).toHaveBeenCalled()
     })
 
-    // BUG: app/(tabs)/maps/ar-view.tsx:179-220 — the watch handle is stored after
-    // `await watchPositionAsync` without checking that the view is still open. If the view
-    // closes while the watch is starting, the unmount cleanup has nothing to remove and the
-    // high-accuracy GPS watch runs on.
-    it.failing('stops watching when closed while the watch is starting', async () => {
+    it('stops watching when closed while the watch is starting', async () => {
       const subscription = {remove: jest.fn()}
       let startWatch!: (s: typeof subscription) => void
       mockWatch.mockReturnValue(new Promise((r) => (startWatch = r)))

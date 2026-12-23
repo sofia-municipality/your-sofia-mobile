@@ -130,10 +130,21 @@ describe('useNotifications', () => {
     })
   })
 
+  it('badges the updated signals, not a count stored by an older version', async () => {
+    await AsyncStorage.multiSet([
+      ['closedSignalsCount', '5'],
+      ['updatedSignalIds', JSON.stringify(['41', '42'])],
+    ])
+
+    const {result} = await renderNotifications()
+
+    expect(result.current.closedSignalsCount).toBe(2)
+    expect(await AsyncStorage.getItem('closedSignalsCount')).toBeNull()
+  })
+
   it('restores persisted counters and updated signal ids', async () => {
     await AsyncStorage.multiSet([
       ['unreadNotificationCount', '3'],
-      ['closedSignalsCount', '2'],
       ['updatedSignalIds', JSON.stringify(['41', '42'])],
     ])
 
@@ -277,10 +288,7 @@ describe('useNotifications', () => {
       expect(result.current.updatedSignalIds).toEqual(['42'])
     })
 
-    // BUG: the badge counts every status notification, but viewing a signal only
-    // takes one off it, so a signal that moved through two statuses (e.g.
-    // in-progress -> resolved) leaves the Signals tab badge stuck at 1.
-    it.failing('clears the badge after viewing a signal that received two updates', async () => {
+    it('clears the badge after viewing a signal that received two updates', async () => {
       const {result} = await renderNotifications()
       const update = received({type: 'signal-status-update', signalId: '42'})
 
@@ -294,9 +302,21 @@ describe('useNotifications', () => {
       expect(result.current.closedSignalsCount).toBe(0)
     })
 
-    // BUG: counters are read-modify-written through AsyncStorage without
-    // serialization, so two notifications arriving together count as one.
-    it.failing('counts notifications that arrive at the same time', async () => {
+    it('lists signals whose updates arrive at the same time', async () => {
+      const {result} = await renderNotifications()
+
+      await act(async () => {
+        mockReceivedListener(received({type: 'signal-status-update', signalId: '41'}))
+        mockReceivedListener(received({type: 'signal-status-update', signalId: '42'}))
+      })
+      await flush()
+
+      expect(result.current.updatedSignalIds).toEqual(['41', '42'])
+      expect(result.current.closedSignalsCount).toBe(2)
+      expect(await AsyncStorage.getItem('updatedSignalIds')).toBe('["41","42"]')
+    })
+
+    it('counts notifications that arrive at the same time', async () => {
       const {result} = await renderNotifications()
 
       await act(async () => {
@@ -350,7 +370,6 @@ describe('useNotifications', () => {
     beforeEach(async () => {
       await AsyncStorage.multiSet([
         ['unreadNotificationCount', '3'],
-        ['closedSignalsCount', '2'],
         ['updatedSignalIds', JSON.stringify(['41', '42'])],
       ])
     })
@@ -364,21 +383,13 @@ describe('useNotifications', () => {
       expect(await AsyncStorage.getItem('unreadNotificationCount')).toBe('0')
     })
 
-    it('clears the closed signals count', async () => {
-      const {result} = await renderNotifications()
-
-      await act(() => result.current.clearClosedSignalsCount())
-
-      expect(result.current.closedSignalsCount).toBe(0)
-      expect(await AsyncStorage.getItem('closedSignalsCount')).toBe('0')
-    })
-
-    it('clears all updated signal ids', async () => {
+    it('clears all updated signal ids and the badge', async () => {
       const {result} = await renderNotifications()
 
       await act(() => result.current.clearUpdatedSignalIds())
 
       expect(result.current.updatedSignalIds).toEqual([])
+      expect(result.current.closedSignalsCount).toBe(0)
       expect(await AsyncStorage.getItem('updatedSignalIds')).toBe('[]')
     })
 
@@ -389,7 +400,7 @@ describe('useNotifications', () => {
 
       expect(result.current.updatedSignalIds).toEqual(['42'])
       expect(result.current.closedSignalsCount).toBe(1)
-      expect(await AsyncStorage.getItem('closedSignalsCount')).toBe('1')
+      expect(await AsyncStorage.getItem('updatedSignalIds')).toBe('["42"]')
     })
 
     it('ignores signals that have no pending update', async () => {
@@ -399,15 +410,6 @@ describe('useNotifications', () => {
 
       expect(result.current.updatedSignalIds).toEqual(['41', '42'])
       expect(result.current.closedSignalsCount).toBe(2)
-    })
-
-    it('never decrements the badge below zero', async () => {
-      await AsyncStorage.setItem('closedSignalsCount', '0')
-      const {result} = await renderNotifications()
-
-      await act(() => result.current.removeUpdatedSignalId('41'))
-
-      expect(result.current.closedSignalsCount).toBe(0)
     })
   })
 

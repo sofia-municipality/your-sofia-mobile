@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {WasteContainer} from '../../types/wasteContainer'
+import {latitudeSchema, longitudeSchema} from '../coordinates'
 
 export const wasteContainerFormSchema = z.object({
   publicNumber: z.string().min(1, 'newCityObject.publicNumberRequired'),
@@ -14,12 +15,17 @@ export const wasteContainerFormSchema = z.object({
     'trashCan',
     'bulky-waste-zones',
   ]),
-  capacityVolume: z.number().min(0.1, 'newCityObject.capacityRequired'),
+  capacityVolume: z
+    .number({error: 'newCityObject.capacityRequired'})
+    .min(0.1, 'newCityObject.capacityRequired'),
   capacitySize: z.enum(['tiny', 'small', 'standard', 'big', 'industrial']),
-  binCount: z.number().min(1).optional(),
+  binCount: z
+    .number({error: 'newCityObject.binCountMin'})
+    .min(1, 'newCityObject.binCountMin')
+    .optional(),
   location: z.object({
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
+    latitude: latitudeSchema,
+    longitude: longitudeSchema,
     address: z.string().optional(),
   }),
   notes: z.string().optional(),
@@ -29,6 +35,8 @@ export type WasteContainerFormData = z.infer<typeof wasteContainerFormSchema>
 
 export interface WasteContainerFormProps {
   container?: WasteContainer
+  /** Prefills the location fields of a new container (e.g. from GPS) until the user edits them. */
+  initialLocation?: {latitude: number; longitude: number} | null
   onSubmit: (data: WasteContainerFormData) => Promise<void>
   onCancel: () => void
   isSubmitting?: boolean

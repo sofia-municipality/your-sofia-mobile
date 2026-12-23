@@ -75,7 +75,15 @@ describe('wasteContainerFormSchema', () => {
   })
 
   it('requires at least one bin when a bin count is given', () => {
-    expect(issuesFor({...valid, binCount: 0})[0].path).toBe('binCount')
+    expect(issuesFor({...valid, binCount: 0})).toEqual([
+      {path: 'binCount', message: 'newCityObject.binCountMin'},
+    ])
+  })
+
+  it('rejects a capacity that is not a number', () => {
+    expect(issuesFor({...valid, capacityVolume: NaN})).toEqual([
+      {path: 'capacityVolume', message: 'newCityObject.capacityRequired'},
+    ])
   })
 
   it.each([
@@ -83,10 +91,12 @@ describe('wasteContainerFormSchema', () => {
     ['latitude', -90.1],
     ['longitude', 180.1],
     ['longitude', -180.1],
-  ])('rejects out-of-range %s %d', (field, value) => {
-    expect(issuesFor({...valid, location: {...valid.location, [field]: value}})[0].path).toBe(
-      `location.${field}`
-    )
+    ['latitude', undefined],
+    ['longitude', NaN],
+  ])('rejects %s %p', (field, value) => {
+    expect(issuesFor({...valid, location: {...valid.location, [field]: value}})).toEqual([
+      {path: `location.${field}`, message: `newCityObject.${field}Invalid`},
+    ])
   })
 
   it('accepts boundary coordinates', () => {

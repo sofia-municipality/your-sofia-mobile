@@ -850,6 +850,17 @@ function serializeSignalLocation(data: CreateSignalInput): Record<string, unknow
   }
 }
 
+/** An error response from the API, with its HTTP status (e.g. 429 for the daily signal limit). */
+export class ApiError extends Error {
+  status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 export async function createSignal(
   signalData: CreateSignalInput,
   photos?: {uri: string; type: string; name: string}[],
@@ -941,7 +952,7 @@ export async function createSignal(
       errorData.errors?.[0]?.message ||
       errorData.data?.[0]?.message ||
       `Failed to create signal: ${response.statusText}`
-    throw new Error(errorMessage)
+    throw new ApiError(errorMessage, response.status)
   }
 
   return response.json()

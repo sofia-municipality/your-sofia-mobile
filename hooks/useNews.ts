@@ -1,8 +1,7 @@
 import {useState, useEffect, useCallback} from 'react'
 import {useTranslation} from 'react-i18next'
-import {fetchNews, type PayloadNewsItem} from '@/lib/payload'
+import {fetchNews, getMediaUrl, type PayloadNewsItem} from '@/lib/payload'
 import type {NewsItem, NewsTopicType} from '@/types/news'
-import {environmentManager} from '@/lib/environment'
 
 /**
  * Hook to fetch news from Payload CMS
@@ -34,17 +33,10 @@ export function useNews(topic?: NewsTopicType) {
 
       // Transform Payload response to app NewsItem format
       const transformedNews: NewsItem[] = response.docs.map((item: PayloadNewsItem) => {
-        // Handle image - it can be a populated object or just an ID string
-        let imageUrl: string | undefined
-        if (item.image) {
-          if (typeof item.image === 'string') {
-            // Just an ID, skip it
-            imageUrl = undefined
-          } else if (item.image.url) {
-            // Populated object with URL - use current environment's API URL
-            imageUrl = `${environmentManager.getApiUrl()}${item.image.url}`
-          }
-        }
+        // The image is either a populated media object or just its id, which has no URL.
+        // getMediaUrl keeps absolute URLs and prefixes relative ones with the API URL.
+        const imageUrl =
+          item.image && typeof item.image === 'object' ? getMediaUrl(item.image) : undefined
 
         return {
           id: item.id,

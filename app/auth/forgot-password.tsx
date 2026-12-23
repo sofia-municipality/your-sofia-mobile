@@ -11,7 +11,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native'
-import {useRouter} from 'expo-router'
+import {useLocalSearchParams, useRouter} from 'expo-router'
 import {useTranslation} from 'react-i18next'
 import {MailWarning} from 'lucide-react-native'
 import {environmentManager} from '../../lib/environment'
@@ -20,9 +20,15 @@ import {colors, fonts, fontSizes} from '@/styles/tokens'
 export default function ForgotPasswordScreen() {
   const {t} = useTranslation()
   const router = useRouter()
+  const {returnTo} = useLocalSearchParams<{returnTo?: string}>()
   const [email, setEmail] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+
+  // Back to the login screen that opened this one, so that logging in returns to where the user
+  // started instead of to this screen.
+  const goToLogin = () =>
+    router.dismissTo({pathname: '/auth/login', params: returnTo ? {returnTo} : {}})
 
   const handleSubmit = async () => {
     if (!email) {
@@ -74,7 +80,7 @@ export default function ForgotPasswordScreen() {
               <Text style={styles.successMessage}>{t('auth.forgotPasswordSuccess')}</Text>
               <TouchableOpacity
                 style={styles.loginButton}
-                onPress={() => router.push('/auth/login')}
+                onPress={goToLogin}
                 accessibilityRole="button"
               >
                 <Text style={styles.loginButtonText}>{t('auth.login')}</Text>
@@ -116,7 +122,7 @@ export default function ForgotPasswordScreen() {
 
               <TouchableOpacity
                 style={styles.registerLink}
-                onPress={() => router.push('/auth/login')}
+                onPress={goToLogin}
                 disabled={isLoading}
                 accessibilityRole="button"
                 accessibilityLabel={t('auth.login')}

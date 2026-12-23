@@ -472,26 +472,19 @@ describe('DrinkingFountains', () => {
       expect(mockWatch).not.toHaveBeenCalled()
     })
 
-    // BUG: app/(tabs)/maps/drinking-fountains.tsx:92-119 — the watch is assigned to watchRef after
-    // `await watchPositionAsync`, without checking whether follow-me was switched off meanwhile. The
-    // effect cleanup already ran (with nothing to remove), so the subscription keeps the GPS running
-    // while follow-me is off.
-    it.failing(
-      'stops watching when follow-me is switched off while the watch is starting',
-      async () => {
-        const sub = subscription()
-        let startWatch!: (s: typeof sub) => void
-        mockWatch.mockReturnValue(new Promise((r) => (startWatch = r)))
-        await renderScreen()
-        await fireEvent.press(actionButtons().followMe)
-        await waitFor(() => expect(mockWatch).toHaveBeenCalled())
+    it('stops watching when follow-me is switched off while the watch is starting', async () => {
+      const sub = subscription()
+      let startWatch!: (s: typeof sub) => void
+      mockWatch.mockReturnValue(new Promise((r) => (startWatch = r)))
+      await renderScreen()
+      await fireEvent.press(actionButtons().followMe)
+      await waitFor(() => expect(mockWatch).toHaveBeenCalled())
 
-        await fireEvent.press(actionButtons().followMe)
-        await act(async () => startWatch(sub))
+      await fireEvent.press(actionButtons().followMe)
+      await act(async () => startWatch(sub))
 
-        expect(sub.remove).toHaveBeenCalled()
-      }
-    )
+      expect(sub.remove).toHaveBeenCalled()
+    })
   })
 
   describe('zoom', () => {
@@ -535,10 +528,7 @@ describe('DrinkingFountains', () => {
       )
     })
 
-    // BUG: app/(tabs)/maps/drinking-fountains.tsx:121-134 — zoomBy centres on the user's position
-    // (or Sofia) instead of the map's current centre, so after panning to another area the zoom
-    // buttons jump the map back. The waste-container map tracks the centre and zooms in place.
-    it.failing('zooms around the area on screen, not the user position', async () => {
+    it('zooms around the area on screen, not the user position', async () => {
       await renderScreen()
       await fireEvent(map(), 'regionChangeComplete', {
         latitude: 42.71,

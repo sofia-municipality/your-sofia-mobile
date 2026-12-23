@@ -123,24 +123,19 @@ describe('useWasteContainers', () => {
     expect(result.current.containers[0].status).toBe('full')
   })
 
-  // BUG: requests are never cancelled, so a slow response for an old filter
-  // overwrites the result for the current filter.
-  it.failing(
-    'keeps the containers of the latest filter when an older request resolves last',
-    async () => {
-      const activeRequest = deferred<{docs: WasteContainer[]}>()
-      const fullRequest = deferred<{docs: WasteContainer[]}>()
-      mockFetch.mockReturnValueOnce(activeRequest.promise).mockReturnValueOnce(fullRequest.promise)
-      const {result, rerender} = await renderHook(
-        ({status}: {status: 'active' | 'full'}) => useWasteContainers({status}),
-        {initialProps: {status: 'active'}}
-      )
+  it('keeps the containers of the latest filter when an older request resolves last', async () => {
+    const activeRequest = deferred<{docs: WasteContainer[]}>()
+    const fullRequest = deferred<{docs: WasteContainer[]}>()
+    mockFetch.mockReturnValueOnce(activeRequest.promise).mockReturnValueOnce(fullRequest.promise)
+    const {result, rerender} = await renderHook(
+      ({status}: {status: 'active' | 'full'}) => useWasteContainers({status}),
+      {initialProps: {status: 'active'}}
+    )
 
-      await rerender({status: 'full'})
-      await act(async () => fullRequest.resolve(page([makeContainer('full-1', 'full')])))
-      await act(async () => activeRequest.resolve(page([makeContainer('active-1', 'active')])))
+    await rerender({status: 'full'})
+    await act(async () => fullRequest.resolve(page([makeContainer('full-1', 'full')])))
+    await act(async () => activeRequest.resolve(page([makeContainer('active-1', 'active')])))
 
-      expect(result.current.containers).toEqual([makeContainer('full-1', 'full')])
-    }
-  )
+    expect(result.current.containers).toEqual([makeContainer('full-1', 'full')])
+  })
 })

@@ -175,11 +175,7 @@ describe('AuthContext', () => {
       expect(errorSpy).toHaveBeenCalledWith('Error loading auth state:', expect.any(Error))
     })
 
-    // BUG: isTokenExpired() decodes the JWT payload with atob(), but JWTs are
-    // base64url-encoded. When the payload contains '-' or '_' (here because of
-    // the '~' in the email) atob throws and the token is treated as expired, so
-    // the user is logged out on every app start.
-    it.failing('restores a session whose token payload needs base64url characters', async () => {
+    it('restores a session whose token payload needs base64url characters', async () => {
       const token = makeToken({
         id: 7,
         collection: 'users',

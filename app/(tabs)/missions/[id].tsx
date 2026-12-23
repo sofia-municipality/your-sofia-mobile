@@ -285,9 +285,13 @@ export default function MissionDetailScreen() {
       {(mission.inspector?.name || mission.inspector?.email) && (
         <View style={styles.infoCard}>
           <Text style={styles.infoPrimary}>
-            {t('missions.form.inspector') + ': ' + mission.inspector.name}
+            {mission.inspector.name
+              ? t('missions.form.inspector') + ': ' + mission.inspector.name
+              : t('missions.form.inspector')}
           </Text>
-          <Text style={styles.infoSecondary}>{mission.inspector.email}</Text>
+          {mission.inspector.email ? (
+            <Text style={styles.infoSecondary}>{mission.inspector.email}</Text>
+          ) : null}
         </View>
       )}
     </ScrollView>

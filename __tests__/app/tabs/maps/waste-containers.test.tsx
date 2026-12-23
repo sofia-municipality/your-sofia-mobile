@@ -500,10 +500,7 @@ describe('WasteContainers map', () => {
       )
     })
 
-    // BUG: app/(tabs)/maps/waste-containers.tsx:204-226 — the [location] effect and the
-    // [selectedStateFilters, fetchClusters] effect both run on mount, so the starting area is
-    // requested twice.
-    it.failing('requests the starting area only once', async () => {
+    it('requests the starting area only once', async () => {
       await renderScreen()
 
       const sofiaCalls = clusterCalls().filter(
@@ -1123,12 +1120,7 @@ describe('WasteContainers map', () => {
       )
     })
 
-    // BUG: app/(tabs)/maps/waste-containers.tsx:266-313 — on mount the watch effect asks for
-    // permission itself, the permission state change re-runs the effect while the first
-    // watchPositionAsync is still pending, and a second watch is started. watchRef ends up
-    // holding only one of them, so the other high-accuracy GPS watch is never removed, even
-    // after the screen closes. Every visit to the map leaks one.
-    it.failing('stops every location watch it started when the screen closes', async () => {
+    it('stops every location watch it started when the screen closes', async () => {
       // Like the native module, the watch handle arrives on a later tick than the re-render.
       mockWatch.mockImplementation(
         () => new Promise((resolve) => setImmediate(() => resolve({remove: jest.fn()})))

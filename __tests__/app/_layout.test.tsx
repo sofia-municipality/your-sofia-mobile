@@ -137,10 +137,7 @@ describe('RootLayout', () => {
     expect(mockInitReporterId).not.toHaveBeenCalled()
   })
 
-  // BUG: useFonts returns [false, error] when a font fails to load, and the
-  // layout only checks the first value, so the app stays on a blank screen
-  // forever instead of falling back to the system font.
-  it.failing('still starts the app when the fonts fail to load', async () => {
+  it('still starts the app when the fonts fail to load', async () => {
     mockUseFonts.mockReturnValue([false, new Error('Font file is corrupt')])
 
     await render(<RootLayout />)

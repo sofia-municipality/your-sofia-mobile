@@ -47,6 +47,26 @@ async function renderForm(props: Partial<React.ComponentProps<typeof WasteContai
   return {onSubmit, onCancel}
 }
 
+async function renderWithRerender(
+  props: Partial<React.ComponentProps<typeof WasteContainerForm>> = {}
+) {
+  const element = (extra: Partial<React.ComponentProps<typeof WasteContainerForm>>) => (
+    <WasteContainerForm
+      onSubmit={jest.fn()}
+      onCancel={jest.fn()}
+      isEditing
+      canEdit
+      {...props}
+      {...extra}
+    />
+  )
+  await render(element({}))
+  return {
+    rerender: (extra: Partial<React.ComponentProps<typeof WasteContainerForm>>) =>
+      screen.rerender(element(extra)),
+  }
+}
+
 async function pressSubmit(label = 'newCityObject.create') {
   await fireEvent.press(screen.getByText(label))
 }
@@ -134,15 +154,15 @@ describe('WasteContainerForm', () => {
       expect(onSubmit).not.toHaveBeenCalled()
     })
 
-    it('treats a non-numeric capacity as zero and rejects it', async () => {
+    it('rejects a non-numeric capacity without rewriting it', async () => {
       const {onSubmit} = await renderForm()
       await fireEvent.changeText(input('publicNumber'), 'WC-123')
 
       await fireEvent.changeText(input('capacityVolume'), 'abc')
       await pressSubmit()
 
-      expect(input('capacityVolume')).toHaveDisplayValue('0')
       expect(await screen.findByText('newCityObject.capacityRequired')).toBeOnTheScreen()
+      expect(input('capacityVolume')).toHaveDisplayValue('abc')
       expect(onSubmit).not.toHaveBeenCalled()
     })
 
@@ -154,6 +174,7 @@ describe('WasteContainerForm', () => {
       await pressSubmit()
 
       await waitFor(() => expect(input('latitude')).toHaveStyle({borderColor: '#DC2626'}))
+      expect(screen.getByText('newCityObject.latitudeInvalid')).toBeOnTheScreen()
       expect(input('longitude')).not.toHaveStyle({borderColor: '#DC2626'})
       expect(onSubmit).not.toHaveBeenCalled()
     })
@@ -166,9 +187,7 @@ describe('WasteContainerForm', () => {
       expect(onCancel).toHaveBeenCalledTimes(1)
     })
 
-    // BUG: numeric fields re-parse every keystroke with parseFloat and render the number back,
-    // so a trailing "." is dropped and decimals like 2.5 cannot be typed character by character.
-    it.failing('lets the user type a decimal capacity', async () => {
+    it('lets the user type a decimal capacity', async () => {
       const user = userEvent.setup()
       await renderForm()
 
@@ -178,14 +197,101 @@ describe('WasteContainerForm', () => {
       expect(input('capacityVolume')).toHaveDisplayValue('2.5')
     })
 
-    // BUG: same root cause, clearing a numeric field immediately snaps it back to "0".
-    it.failing('lets the user clear a numeric field', async () => {
+    it('submits a decimal capacity typed character by character', async () => {
+      const user = userEvent.setup()
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(input('publicNumber'), 'WC-123')
+
+      await user.clear(input('capacityVolume'))
+      await user.type(input('capacityVolume'), '2.5')
+      await pressSubmit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0].capacityVolume).toBe(2.5)
+    })
+
+    it('accepts a comma as the decimal separator', async () => {
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(input('publicNumber'), 'WC-123')
+
+      await fireEvent.changeText(input('capacityVolume'), '2,5')
+      await pressSubmit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(input('capacityVolume')).toHaveDisplayValue('2,5')
+      expect(onSubmit.mock.calls[0][0].capacityVolume).toBe(2.5)
+    })
+
+    it('lets the user clear a numeric field', async () => {
       const user = userEvent.setup()
       await renderForm()
 
       await user.clear(input('binCount'))
 
       expect(input('binCount')).toHaveDisplayValue('')
+    })
+
+    it('requires a capacity once it is cleared', async () => {
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(input('publicNumber'), 'WC-123')
+
+      await fireEvent.changeText(input('capacityVolume'), '')
+      await pressSubmit()
+
+      expect(await screen.findByText('newCityObject.capacityRequired')).toBeOnTheScreen()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits without a bin count once it is cleared', async () => {
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(input('publicNumber'), 'WC-123')
+
+      await fireEvent.changeText(input('binCount'), '')
+      await pressSubmit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0].binCount).toBeUndefined()
+    })
+
+    it('explains a bin count below one', async () => {
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(input('publicNumber'), 'WC-123')
+
+      await fireEvent.changeText(input('binCount'), '0')
+      await pressSubmit()
+
+      expect(await screen.findByText('newCityObject.binCountMin')).toBeOnTheScreen()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('following the GPS', () => {
+    const GPS = {latitude: 42.65, longitude: 23.38}
+
+    it('fills in the coordinates of a new container', async () => {
+      await renderForm({initialLocation: GPS})
+
+      expect(input('latitude')).toHaveDisplayValue('42.65')
+      expect(input('longitude')).toHaveDisplayValue('23.38')
+    })
+
+    it('follows location updates until the user edits a coordinate', async () => {
+      const {rerender} = await renderWithRerender({initialLocation: GPS})
+      await rerender({initialLocation: {latitude: 42.7, longitude: 23.4}})
+      expect(input('latitude')).toHaveDisplayValue('42.7')
+
+      await fireEvent.changeText(input('latitude'), '42.61')
+      await rerender({initialLocation: {latitude: 42.72, longitude: 23.42}})
+
+      expect(input('latitude')).toHaveDisplayValue('42.61')
+      expect(input('longitude')).toHaveDisplayValue('23.4')
+    })
+
+    it('keeps the coordinates of an existing container', async () => {
+      await renderForm({container, initialLocation: GPS})
+
+      expect(input('latitude')).toHaveDisplayValue('42.69')
+      expect(input('longitude')).toHaveDisplayValue('23.33')
     })
   })
 

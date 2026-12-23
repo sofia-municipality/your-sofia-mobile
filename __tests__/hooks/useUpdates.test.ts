@@ -280,24 +280,51 @@ describe('useUpdates', () => {
     })
   })
 
-  // BUG: when the filters change while a request is in flight, nothing discards
-  // the older response, so it can replace the results for the current filters
-  // (e.g. quickly switching category chips on Home, or panning the map).
-  it.failing(
-    'shows the results for the latest filters when an older request resolves last',
-    async () => {
-      const waterRequest = deferred<UpdateMessage[]>()
-      const heatingRequest = deferred<UpdateMessage[]>()
-      mockFetchUpdates
-        .mockReturnValueOnce(waterRequest.promise)
-        .mockReturnValueOnce(heatingRequest.promise)
-      const {result, rerender} = await renderUpdates({categories: ['water'], bounds: BOUNDS})
+  it('shows the results for the latest filters when an older request resolves last', async () => {
+    const waterRequest = deferred<UpdateMessage[]>()
+    const heatingRequest = deferred<UpdateMessage[]>()
+    mockFetchUpdates
+      .mockReturnValueOnce(waterRequest.promise)
+      .mockReturnValueOnce(heatingRequest.promise)
+    const {result, rerender} = await renderUpdates({categories: ['water'], bounds: BOUNDS})
 
-      await rerender({categories: ['heating'], bounds: BOUNDS})
-      await act(async () => heatingRequest.resolve([makeMessage('h-1', 'heating')]))
-      await act(async () => waterRequest.resolve([makeMessage('w-1', 'water')]))
+    await rerender({categories: ['heating'], bounds: BOUNDS})
+    await act(async () => heatingRequest.resolve([makeMessage('h-1', 'heating')]))
+    await act(async () => waterRequest.resolve([makeMessage('w-1', 'water')]))
 
-      expect(result.current.news.map((n) => n.id)).toEqual(['h-1'])
-    }
-  )
+    expect(result.current.news.map((n) => n.id)).toEqual(['h-1'])
+  })
+
+  it('keeps the latest request marked as running when an older one finishes', async () => {
+    const waterRequest = deferred<UpdateMessage[]>()
+    const heatingRequest = deferred<UpdateMessage[]>()
+    mockFetchUpdates
+      .mockReturnValueOnce(waterRequest.promise)
+      .mockReturnValueOnce(heatingRequest.promise)
+    const {result, rerender} = await renderUpdates({categories: ['water'], limit: 10})
+    await rerender({categories: ['heating'], limit: 10})
+    await act(async () => waterRequest.resolve([makeMessage('w-1', 'water')]))
+
+    // `limit` re-runs the effect without changing the request key: the heating request is still
+    // running, so no second one starts.
+    await rerender({categories: ['heating'], limit: 20})
+
+    expect(mockFetchUpdates).toHaveBeenCalledTimes(2)
+    expect(result.current.loading).toBe(true)
+    await act(async () => heatingRequest.resolve([makeMessage('h-1', 'heating')]))
+    expect(result.current.news.map((n) => n.id)).toEqual(['h-1'])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('drops a response that arrives after it was disabled', async () => {
+    const request = deferred<UpdateMessage[]>()
+    mockFetchUpdates.mockReturnValueOnce(request.promise)
+    const {result, rerender} = await renderUpdates({enabled: true})
+
+    await rerender({enabled: false})
+    await act(async () => request.resolve([makeMessage('u-9')]))
+
+    expect(result.current.news).toEqual([])
+    expect(result.current.loading).toBe(false)
+  })
 })

@@ -163,13 +163,15 @@ describe('NotificationsProvider', () => {
     expect(logSpy).toHaveBeenCalledWith('[Notifications] Token registration response:', 500)
   })
 
-  it('counts a signal notification without a signal id but lists nothing', async () => {
+  // Such a badge could never be cleared, as viewing a signal clears its own update. The API
+  // always sends the signal id.
+  it('does not badge a signal notification without a signal id', async () => {
     const {result} = await renderNotifications()
 
     await act(async () => mockReceivedListener(received({type: 'signal-closed'})))
     await flush()
 
-    expect(result.current.closedSignalsCount).toBe(1)
+    expect(result.current.closedSignalsCount).toBe(0)
     expect(result.current.updatedSignalIds).toEqual([])
     expect(result.current.unreadCount).toBe(0)
   })

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react-native'
 import {useTranslation} from 'react-i18next'
 import {useState, useEffect, useCallback, useRef} from 'react'
-import {useFocusEffect, useRouter} from 'expo-router'
+import {useRouter} from 'expo-router'
 import {GitHubIcon} from '../../components/GitHubIcon'
 import {getUniqueReporterId} from '../../lib/deviceId'
 import {fetchSignalStats} from '../../lib/payload'
@@ -33,6 +33,7 @@ import {EnvironmentSwitcher} from '@/components/EnvironmentSwitcher'
 import {LanguageSwitch} from '@/components/LanguageSwitch'
 import {useAuth} from '@/contexts/AuthContext'
 import {useNotifications} from '@/hooks/useNotifications'
+import {useRefreshOnFocus} from '@/hooks/useRefreshOnFocus'
 import {colors, fonts, fontSizes} from '@/styles/tokens'
 import Constants from 'expo-constants'
 
@@ -107,7 +108,6 @@ export default function ProfileScreen() {
     active: number
   }>({total: 0, active: 0})
   const [loadingStats, setLoadingStats] = useState(true)
-  const hasSkippedFirstFocusRef = useRef(false)
   const [showForgetMeModal, setShowForgetMeModal] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -131,8 +131,12 @@ export default function ProfileScreen() {
     })
   }, [loadSignalStats])
 
+  // Reload stats when the language changes (not when the device id first arrives: the effect above
+  // has just loaded them)
+  const statsLanguageRef = useRef(i18n.language)
   useEffect(() => {
-    // Reload stats when language changes
+    if (statsLanguageRef.current === i18n.language) return
+    statsLanguageRef.current = i18n.language
     if (deviceId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       loadSignalStats(deviceId)
@@ -140,21 +144,16 @@ export default function ProfileScreen() {
   }, [i18n.language, deviceId, loadSignalStats])
 
   // Refresh stats when tab comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasSkippedFirstFocusRef.current) {
-        hasSkippedFirstFocusRef.current = true
-        return
-      }
-      if (deviceId) {
-        loadSignalStats(deviceId)
-      }
-      // Refresh darPoints in case a mission was just completed
-      if (isAuthenticated) {
-        refreshUser()
-      }
-    }, [deviceId, loadSignalStats, isAuthenticated, refreshUser])
-  )
+  const refreshOnFocus = useCallback(() => {
+    if (deviceId) {
+      loadSignalStats(deviceId)
+    }
+    // Refresh darPoints in case a mission was just completed
+    if (isAuthenticated) {
+      refreshUser()
+    }
+  }, [deviceId, loadSignalStats, isAuthenticated, refreshUser])
+  useRefreshOnFocus(refreshOnFocus)
 
   const handleForgetMeConfirm = () => {
     // Double confirmation before deletion

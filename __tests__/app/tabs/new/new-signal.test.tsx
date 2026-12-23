@@ -634,10 +634,7 @@ describe('NewSignal', () => {
       expect(alertSpy).toHaveBeenCalledWith('signals.error', 'newSignal.dailyLimitReached')
     })
 
-    // BUG: createSignal (lib/payload.ts:941-948) throws a plain Error without the HTTP status, so
-    // the `status === 429` check in new-signal.tsx:418-419 is never true. A user over the daily
-    // limit sees the raw server message instead of the translated daily-limit explanation.
-    it.failing('explains the daily limit when the server answers 429', async () => {
+    it('explains the daily limit when the server answers 429', async () => {
       const actual = jest.requireActual('../../../../lib/payload')
       mockCreateSignal.mockImplementation(actual.createSignal)
       const fetchMock = jest.fn().mockResolvedValue({

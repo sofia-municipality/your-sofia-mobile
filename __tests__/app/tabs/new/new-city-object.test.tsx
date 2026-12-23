@@ -258,10 +258,7 @@ describe('NewCityObjectScreen', () => {
       expect(screen.getByText('fountains.working')).toBeOnTheScreen()
     })
 
-    // BUG: the camera permission gate (new-city-object.tsx:384) also applies when editing, even
-    // though editing never shows the camera (line 413). An admin who denied camera access cannot
-    // edit any container.
-    it.failing('lets an admin edit a container without granting camera access', async () => {
+    it('lets an admin edit a container without granting camera access', async () => {
       mockPermission = {granted: false}
       await renderEditing()
 
@@ -313,11 +310,7 @@ describe('NewCityObjectScreen', () => {
       )
     })
 
-    // BUG: the screen reads the GPS position (new-city-object.tsx:141-166) but never passes it to
-    // WasteContainerForm (line 483), whose coordinates default to the centre of Sofia. Unless the
-    // admin types the coordinates by hand, every new container is placed at 42.6977, 23.3219.
-    // DrinkingFountainForm gets `initialLocation` and does follow the GPS.
-    it.failing("creates the container at the admin's current GPS position", async () => {
+    it("creates the container at the admin's current GPS position", async () => {
       await renderWithLocation()
       await enterPublicNumber('WC-9')
 

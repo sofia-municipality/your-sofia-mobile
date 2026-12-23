@@ -25,6 +25,7 @@ import {DrinkingFountainCard, getFountainColor} from '../../../components/Drinki
 import {fetchDrinkingFountains, type DrinkingFountain} from '../../../lib/payload'
 import {colors, fonts, fontSizes, spacing} from '@/styles/tokens'
 import {BottomSheetBackdrop} from '@/components/BottomSheetBackdrop'
+import {useLocationWatch} from '@/hooks/useLocationWatch'
 
 const SOFIA_CENTER = {latitude: 42.6977, longitude: 23.3219}
 
@@ -33,8 +34,8 @@ export default function DrinkingFountains() {
   const insets = useSafeAreaInsets()
   const mapRef = useRef<MapView>(null)
   const isMountedRef = useRef(true)
-  const watchRef = useRef<Location.LocationSubscription | null>(null)
   const deltaRef = useRef({latitudeDelta: 0.05, longitudeDelta: 0.05})
+  const centerRef = useRef<{latitude: number; longitude: number} | null>(null)
 
   const [location, setLocation] = useState<Location.LocationObject | null>(null)
   const [permissionStatus, setPermissionStatus] = useState<Location.PermissionStatus | null>(null)
@@ -52,8 +53,6 @@ export default function DrinkingFountains() {
     isMountedRef.current = true
     return () => {
       isMountedRef.current = false
-      watchRef.current?.remove()
-      watchRef.current = null
     }
   }, [])
 
@@ -90,37 +89,21 @@ export default function DrinkingFountains() {
   }, [])
 
   // Follow-me location watch.
-  useEffect(() => {
-    let mounted = true
-    const start = async () => {
-      if (watchRef.current) return
-      watchRef.current = await Location.watchPositionAsync(
-        {accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 10},
-        (pos) => {
-          if (!mounted) return
-          setLocation(pos)
-          if (mapRef.current) {
-            mapRef.current.animateToRegion({...pos.coords, ...deltaRef.current}, 500)
-          }
-        }
-      )
+  useLocationWatch(
+    followMe && permissionStatus === 'granted',
+    {accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 10},
+    (pos) => {
+      setLocation(pos)
+      if (mapRef.current) {
+        mapRef.current.animateToRegion({...pos.coords, ...deltaRef.current}, 500)
+      }
     }
-    if (followMe && permissionStatus === 'granted') {
-      start()
-    } else {
-      watchRef.current?.remove()
-      watchRef.current = null
-    }
-    return () => {
-      mounted = false
-      watchRef.current?.remove()
-      watchRef.current = null
-    }
-  }, [followMe, permissionStatus])
+  )
 
+  // Zoom around the area on screen; before the map reports one, around the user or Sofia.
   const zoomBy = (factor: number) => {
     if (!mapRef.current) return
-    const center = location?.coords ?? SOFIA_CENTER
+    const center = centerRef.current ?? location?.coords ?? SOFIA_CENTER
     const {latitudeDelta, longitudeDelta} = deltaRef.current
     mapRef.current.animateToRegion(
       {
@@ -178,6 +161,7 @@ export default function DrinkingFountains() {
         showsUserLocation={permissionStatus === 'granted'}
         onRegionChangeComplete={(r) => {
           deltaRef.current = {latitudeDelta: r.latitudeDelta, longitudeDelta: r.longitudeDelta}
+          centerRef.current = {latitude: r.latitude, longitude: r.longitude}
         }}
       >
         {visibleFountains.map((fountain) => (

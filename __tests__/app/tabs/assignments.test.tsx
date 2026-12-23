@@ -375,10 +375,7 @@ describe('AssignmentsScreen', () => {
       expect(fab()).toHaveTextContent('1')
     })
 
-    // BUG: app/(tabs)/assignments.tsx:314-318 — the containers list's empty state is the
-    // "loading" text, so when there are no containers (or loading failed) the admin is told
-    // the list is still loading, forever.
-    it.failing('does not claim to be loading when there are no containers', async () => {
+    it('does not claim to be loading when there are no containers', async () => {
       mockContainers.mockResolvedValue({docs: []})
       await renderScreen()
 

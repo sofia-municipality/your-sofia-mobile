@@ -224,8 +224,7 @@ describe('DrinkingFountainForm', () => {
       expect(onSubmit).not.toHaveBeenCalled()
     })
 
-    // BUG: coordinates are re-parsed on every keystroke, so "42.7" typed by hand becomes 427.
-    it.failing('lets the user type a decimal latitude', async () => {
+    it('lets the user type a decimal latitude', async () => {
       const user = userEvent.setup()
       await renderForm()
 
@@ -235,9 +234,7 @@ describe('DrinkingFountainForm', () => {
       expect(coordinateInputs().latitude).toHaveDisplayValue('42.7')
     })
 
-    // BUG: location validation errors are never rendered, so an out-of-range coordinate
-    // silently blocks the submit with no feedback to the user.
-    it.failing('tells the user why an invalid coordinate blocks submission', async () => {
+    it('tells the user why an invalid coordinate blocks submission', async () => {
       const {onSubmit} = await renderForm()
       await fireEvent.changeText(addressInput(), 'bul. Vitosha 1')
       await fireEvent.changeText(coordinateInputs().latitude, '427')
@@ -245,6 +242,33 @@ describe('DrinkingFountainForm', () => {
       await submit()
 
       await waitFor(() => expect(coordinateInputs().latitude).toHaveStyle({borderColor: '#DC2626'}))
+      expect(screen.getByText('newCityObject.latitudeInvalid')).toBeOnTheScreen()
+      expect(coordinateInputs().longitude).not.toHaveStyle({borderColor: '#DC2626'})
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('submits a latitude typed character by character', async () => {
+      const user = userEvent.setup()
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(addressInput(), 'bul. Vitosha 1')
+
+      await user.clear(coordinateInputs().latitude)
+      await user.type(coordinateInputs().latitude, '42,7')
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0].location.latitude).toBe(42.7)
+    })
+
+    it('requires a coordinate once it is cleared', async () => {
+      const {onSubmit} = await renderForm()
+      await fireEvent.changeText(addressInput(), 'bul. Vitosha 1')
+
+      await fireEvent.changeText(coordinateInputs().longitude, '')
+      await submit()
+
+      expect(await screen.findByText('newCityObject.longitudeInvalid')).toBeOnTheScreen()
+      expect(coordinateInputs().longitude).toHaveDisplayValue('')
       expect(onSubmit).not.toHaveBeenCalled()
     })
   })

@@ -42,7 +42,10 @@ export default function BulkPhotoUploadScreen() {
   const handleSelectPhotos = async () => {
     const {status} = await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (status !== 'granted') {
-      Alert.alert(t('common.permissionDenied'), t('bulkPhotoUpload.mediaLibraryPermissionRequired'))
+      Alert.alert(
+        t('wasteContainers.permissionDenied'),
+        t('bulkPhotoUpload.mediaLibraryPermissionRequired')
+      )
       return
     }
 

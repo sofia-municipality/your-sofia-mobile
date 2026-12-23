@@ -247,14 +247,23 @@ describe('MissionsScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/(tabs)/missions/m-42')
   })
 
-  // BUG: the screen never reads `error` from useMissions, so a failed load is shown as
-  // "no missions available" with no hint that something went wrong.
-  it.failing('tells the user when the missions could not be loaded', async () => {
+  it('tells the user when the missions could not be loaded', async () => {
     mockMissionsState.error = 'Network request failed'
 
     await render(<MissionsScreen />)
 
     expect(screen.queryByText('missions.noMissionsAvailable')).toBeNull()
+    expect(screen.getByText('missions.loadError')).toBeVisible()
     expect(screen.getByText('Network request failed')).toBeVisible()
+  })
+
+  it('retries a failed load', async () => {
+    mockMissionsState.error = 'Network request failed'
+    await render(<MissionsScreen />)
+    mockRefresh.mockClear()
+
+    await fireEvent.press(screen.getByRole('button', {name: 'common.retry'}))
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 })

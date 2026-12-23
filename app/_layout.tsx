@@ -29,7 +29,7 @@ import '../i18n'
 export default function RootLayout() {
   useFrameworkReady()
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     SofiaSans_400Regular,
     SofiaSans_500Medium,
     SofiaSans_600SemiBold,
@@ -40,7 +40,8 @@ export default function RootLayout() {
     JetBrainsMono_600SemiBold,
   })
 
-  if (!fontsLoaded) {
+  // If a font fails to load, start anyway: text falls back to the system font.
+  if (!fontsLoaded && !fontError) {
     return <View style={{flex: 1, backgroundColor: colors.bg}} />
   }
 

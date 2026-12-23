@@ -238,10 +238,7 @@ describe('NotificationsScreen', () => {
       expect(selectedChips()).toEqual([])
     })
 
-    // BUG: "all selected" compares the number of selected slugs with the number of chips.
-    // A saved slug that has no chip (e.g. "uncategorized") makes 16 of 17 chips count as
-    // all, so the button offers "Deselect all" although one chip is still off.
-    it.failing('offers "select all" while a chip is still unselected', async () => {
+    it('offers "select all" while a chip is still unselected', async () => {
       const slugs = CATEGORY_DISPLAY_ORDER.filter((slug) => slug !== 'bicycles')
       mockSubscriptionState.subscription = subscription({
         categories: [...slugs, 'uncategorized'].map((slug, id) => ({id, slug, title: slug})),

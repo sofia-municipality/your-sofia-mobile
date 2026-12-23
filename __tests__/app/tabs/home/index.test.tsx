@@ -417,10 +417,7 @@ describe('HomeScreen', () => {
       expect(screen.getByTestId('news-card')).toHaveTextContent('Water outage')
     })
 
-    // BUG: the "skip the first focus" guard flips isFirstFocus, which recreates the focus
-    // callback, so useFocusEffect runs it again immediately and forces a second request
-    // on top of the one useUpdates already started.
-    it.failing('loads the news once when the screen opens', async () => {
+    it('loads the news once when the screen opens', async () => {
       mockFetchNewsUpdates.mockResolvedValue([])
 
       await renderHome()
@@ -429,10 +426,7 @@ describe('HomeScreen', () => {
       expect(mockFetchNewsUpdates).toHaveBeenCalledTimes(1)
     })
 
-    // BUG: every failure changes `error`, which gives useUpdates a new `refresh`, which
-    // re-runs the focus callback, which force-refreshes and bypasses the failure cooldown.
-    // While the API is down the screen retries without pause for as long as it is open.
-    it.failing('does not keep retrying while the news request fails', async () => {
+    it('does not keep retrying while the news request fails', async () => {
       mockFetchNewsUpdates.mockImplementation(
         () => new Promise((_, reject) => setTimeout(() => reject(new Error('offline')), 5))
       )

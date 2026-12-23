@@ -11,7 +11,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native'
-import {useRouter} from 'expo-router'
+import {useLocalSearchParams, useRouter} from 'expo-router'
 import {useAuth} from '../../contexts/AuthContext'
 import {useTranslation} from 'react-i18next'
 import {UserPlus} from 'lucide-react-native'
@@ -20,12 +20,18 @@ import {colors, fonts, fontSizes} from '@/styles/tokens'
 export default function RegisterScreen() {
   const {t} = useTranslation()
   const router = useRouter()
+  const {returnTo} = useLocalSearchParams<{returnTo?: string}>()
   const {register} = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+
+  // Back to the login screen that opened this one, so that logging in returns to where the user
+  // started. When opened from elsewhere (e.g. the profile), this screen is replaced by login.
+  const goToLogin = () =>
+    router.dismissTo({pathname: '/auth/login', params: returnTo ? {returnTo} : {}})
 
   const handleRegister = async () => {
     if (!name || !email || !password || !confirmPassword) {
@@ -65,7 +71,7 @@ export default function RegisterScreen() {
       Alert.alert(t('auth.verifyEmailTitle'), t('auth.verifyEmailMessage'), [
         {
           text: t('auth.login'),
-          onPress: () => router.replace('/auth/login'),
+          onPress: goToLogin,
         },
       ])
     } catch (error) {
@@ -188,7 +194,7 @@ export default function RegisterScreen() {
 
         <TouchableOpacity
           style={styles.loginLink}
-          onPress={() => router.back()}
+          onPress={goToLogin}
           disabled={isLoading}
           accessibilityRole="button"
           accessibilityLabel={t('auth.login')}

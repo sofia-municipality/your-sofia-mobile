@@ -60,9 +60,11 @@ describe('drinkingFountainFormSchema', () => {
     ['latitude', -91],
     ['longitude', 181],
     ['longitude', -181],
-  ])('rejects out-of-range %s %d', (field, value) => {
-    expect(issuesFor({...valid, location: {...valid.location, [field]: value}})[0].path).toBe(
-      `location.${field}`
-    )
+    ['latitude', undefined],
+    ['longitude', NaN],
+  ])('rejects %s %p', (field, value) => {
+    expect(issuesFor({...valid, location: {...valid.location, [field]: value}})).toEqual([
+      {path: `location.${field}`, message: `newCityObject.${field}Invalid`},
+    ])
   })
 })

@@ -21,6 +21,8 @@ export default function LoginScreen() {
   const {t} = useTranslation()
   const router = useRouter()
   const {returnTo} = useLocalSearchParams<{returnTo?: string}>()
+  // Passed on to register and forgot password, which hand it back when they return here.
+  const returnToParams = returnTo ? {returnTo} : {}
   const {login, resendVerificationEmail} = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -136,7 +138,7 @@ export default function LoginScreen() {
 
           <TouchableOpacity
             style={styles.forgotPasswordLink}
-            onPress={() => router.push('/auth/forgot-password')}
+            onPress={() => router.push({pathname: '/auth/forgot-password', params: returnToParams})}
             disabled={isLoading}
             accessibilityRole="button"
             accessibilityLabel={t('auth.forgotPassword')}
@@ -167,7 +169,7 @@ export default function LoginScreen() {
 
           <TouchableOpacity
             style={styles.registerLink}
-            onPress={() => router.push('/auth/register')}
+            onPress={() => router.push({pathname: '/auth/register', params: returnToParams})}
             disabled={isLoading}
             accessibilityRole="button"
             accessibilityLabel={t('auth.register')}
